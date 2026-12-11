@@ -1,0 +1,3 @@
+# Brivexa udev rule for unprivileged user-session access to /dev/uinput
+# Installed only via explicit user consent in Driver Center.
+KERNEL=="uinput", MODE="0660", GROUP="input", TAG+="uaccess"

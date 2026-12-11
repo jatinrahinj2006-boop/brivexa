@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://brivexa.local/schemas/game_profile.v1.schema.json",
+  "title": "Brivexa GameProfile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "name", "output_adapter"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "layout_id": { "type": "string", "maxLength": 64 },
+    "output_adapter": {
+      "type": "string",
+      "enum": ["linux_uinput", "windows_xinput", "windows_hid", "keyboard_mouse", "dsu_native"]
+    },
+    "dsu_motion_enabled": { "type": "boolean", "default": false },
+    "left_stick": { "$ref": "#/$defs/stick_tuning" },
+    "right_stick": { "$ref": "#/$defs/stick_tuning" },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["off", "gyro_to_mouse", "gyro_to_right_stick", "tilt_steering", "dsu_passthrough"],
+          "default": "off"
+        },
+        "sensitivity": { "type": "number", "minimum": 0.1, "maximum": 10.0, "default": 1.5 },
+        "smoothing": { "type": "number", "minimum": 0.0, "maximum": 0.95, "default": 0.2 },
+        "deadzone_rad_s": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.02 },
+        "invert_x": { "type": "boolean", "default": false },
+        "invert_y": { "type": "boolean", "default": false },
+        "require_activation_hold": { "type": "boolean", "default": true }
+      }
+    }
+  },
+  "$defs": {
+    "stick_tuning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inner_deadzone": { "type": "number", "minimum": 0.0, "maximum": 0.45, "default": 0.08 },
+        "outer_deadzone": { "type": "number", "minimum": 0.5, "maximum": 1.0, "default": 0.98 },
+        "anti_deadzone": { "type": "number", "minimum": 0.0, "maximum": 0.35, "default": 0.0 },
+        "response_exponent": { "type": "number", "minimum": 0.5, "maximum": 3.0, "default": 1.0 },
+        "square_projection": { "type": "boolean", "default": true },
+        "invert_x": { "type": "boolean", "default": false },
+        "invert_y": { "type": "boolean", "default": false }
+      }
+    }
+  }
+}

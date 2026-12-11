@@ -1,0 +1,38 @@
+# Rust / Cargo
+/core/target/
+**/target/
+Cargo.lock
+
+# Node / Tauri / Frontend
+node_modules/
+dist/
+.vite/
+/desktop/src-tauri/target/
+
+# Android / Gradle
+/android/.gradle/
+/android/build/
+/android/*/build/
+/android/.idea/
+/android/local.properties
+*.apk
+*.aab
+
+# Signing Keys & Secrets (NEVER COMMIT)
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+.env
+.env.*
+
+# OS / Editor / Scratch
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.vscode/
+.idea/
+/HANDOFF_OPENCODE.md

@@ -1,0 +1,316 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use brivexa_agent::ipc::{IpcRequest, IpcResponse};
+use serde::Serialize;
+use std::net::UdpSocket;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::time::Duration;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{Manager, WindowEvent};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+#[derive(Debug, Serialize)]
+struct SystemHealth {
+    os: String,
+    uinput_accessible: bool,
+    uinput_detail: String,
+    lan_ips: Vec<String>,
+}
+
+async fn send_ipc(req: IpcRequest) -> Result<IpcResponse, String> {
+    #[cfg(unix)]
+    {
+        tokio::time::timeout(Duration::from_secs(3), async {
+            let sock = brivexa_agent::default_ipc_socket_path();
+            let stream = tokio::net::UnixStream::connect(&sock)
+                .await
+                .map_err(|e| format!("brivexa-agent IPC unavailable ({}): {e}", sock.display()))?;
+            let (r, mut w) = stream.into_split();
+            let mut line = serde_json::to_vec(&req).map_err(|e| e.to_string())?;
+            line.push(b'\n');
+            w.write_all(&line).await.map_err(|e| e.to_string())?;
+
+            let mut reader = BufReader::new(r);
+            let mut resp_line = String::new();
+            reader
+                .read_line(&mut resp_line)
+                .await
+                .map_err(|e| e.to_string())?;
+            serde_json::from_str::<IpcResponse>(&resp_line).map_err(|e| e.to_string())
+        })
+        .await
+        .map_err(|_| "brivexa-agent IPC timed out after 3 seconds".to_string())?
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = req;
+        Err("Named-pipe IPC client for Windows pending Windows build".into())
+    }
+}
+
+fn find_agent_binary() -> Option<PathBuf> {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let sibling = dir.join(if cfg!(windows) {
+                "brivexa-agent.exe"
+            } else {
+                "brivexa-agent"
+            });
+            if sibling.exists() {
+                return Some(sibling);
+            }
+        }
+    }
+    let dev_bin =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../core/target/debug/brivexa-agent");
+    if dev_bin.exists() {
+        return Some(dev_bin);
+    }
+    None
+}
+
+async fn ensure_agent_running() {
+    if send_ipc(IpcRequest::GetStatus).await.is_ok() {
+        return;
+    }
+    if let Some(bin) = find_agent_binary() {
+        let _ = Command::new(bin)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+}
+
+#[tauri::command]
+async fn agent_status() -> Result<IpcResponse, String> {
+    send_ipc(IpcRequest::GetStatus).await
+}
+
+#[tauri::command]
+async fn create_pairing_code() -> Result<IpcResponse, String> {
+    send_ipc(IpcRequest::CreatePairingCode).await
+}
+
+#[tauri::command]
+async fn approve_pairing(request_id: String, player_slot: u8) -> Result<IpcResponse, String> {
+    send_ipc(IpcRequest::ApprovePairing {
+        request_id,
+        player_slot,
+    })
+    .await
+}
+
+#[tauri::command]
+async fn reject_pairing(request_id: String) -> Result<IpcResponse, String> {
+    send_ipc(IpcRequest::RejectPairing { request_id }).await
+}
+
+#[tauri::command]
+async fn disconnect_slot(player_slot: u8) -> Result<IpcResponse, String> {
+    send_ipc(IpcRequest::DisconnectSlot { player_slot }).await
+}
+
+#[tauri::command]
+async fn identify_player(player_slot: u8) -> Result<IpcResponse, String> {
+    send_ipc(IpcRequest::IdentifyPlayer { player_slot }).await
+}
+
+#[tauri::command]
+async fn request_slot_layout(player_slot: u8) -> Result<IpcResponse, String> {
+    send_ipc(IpcRequest::RequestSlotLayout { player_slot }).await
+}
+
+#[tauri::command]
+async fn set_slot_motion(player_slot: u8, enabled: bool) -> Result<IpcResponse, String> {
+    send_ipc(IpcRequest::SetSlotMotion {
+        player_slot,
+        enabled,
+    })
+    .await
+}
+
+#[tauri::command]
+async fn pause_all_slots() -> Result<(), String> {
+    for slot in 1..=4 {
+        let _ = send_ipc(IpcRequest::DisconnectSlot { player_slot: slot }).await;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn scan_running_processes() -> Result<Vec<String>, String> {
+    let targets = [
+        "yuzu",
+        "ryujinx",
+        "dolphin",
+        "cemu",
+        "rpcs3",
+        "pcsx2",
+        "retroarch",
+        "citron",
+    ];
+    #[cfg(target_os = "linux")]
+    let out = std::process::Command::new("ps")
+        .args(["-eo", "comm="])
+        .output();
+    #[cfg(target_os = "windows")]
+    let out = std::process::Command::new("tasklist")
+        .args(["/FO", "CSV", "/NH"])
+        .output();
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    let out: std::io::Result<std::process::Output> = Err(std::io::Error::other("unsupported"));
+
+    let Ok(output) = out else {
+        return Ok(Vec::new());
+    };
+    let text = String::from_utf8_lossy(&output.stdout).to_lowercase();
+    let mut found = Vec::new();
+    for t in targets {
+        if text.contains(t) {
+            found.push(t.to_string());
+        }
+    }
+    Ok(found)
+}
+
+#[tauri::command]
+async fn revoke_device(device_id: String) -> Result<IpcResponse, String> {
+    send_ipc(IpcRequest::RevokeDevice { device_id }).await
+}
+
+#[tauri::command]
+async fn restart_agent() -> Result<(), String> {
+    let _ = send_ipc(IpcRequest::ShutdownAgent).await;
+    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    ensure_agent_running().await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn check_system_health() -> SystemHealth {
+    let (uinput_accessible, uinput_detail) = check_uinput();
+    let mut lan_ips = Vec::new();
+    if let Ok(sock) = UdpSocket::bind("0.0.0.0:0") {
+        if sock.connect("8.8.8.8:80").is_ok() {
+            if let Ok(addr) = sock.local_addr() {
+                lan_ips.push(addr.ip().to_string());
+            }
+        }
+    }
+    SystemHealth {
+        os: std::env::consts::OS.to_string(),
+        uinput_accessible,
+        uinput_detail,
+        lan_ips,
+    }
+}
+
+fn check_uinput() -> (bool, String) {
+    #[cfg(target_os = "linux")]
+    {
+        use std::fs::OpenOptions;
+        match OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open("/dev/uinput")
+        {
+            Ok(_) => (true, "/dev/uinput is accessible (rw)".into()),
+            Err(e) => (false, format!("/dev/uinput unavailable: {e}")),
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        (false, "Not on Linux".into())
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            tauri::async_runtime::spawn(async {
+                ensure_agent_running().await;
+            });
+
+            let open_item = MenuItem::with_id(app, "open", "Open Dashboard", true, None::<&str>)?;
+            let pause_item =
+                MenuItem::with_id(app, "pause", "Pause All Controllers", true, None::<&str>)?;
+            let restart_item = MenuItem::with_id(
+                app,
+                "restart",
+                "Restart Controller Agent",
+                true,
+                None::<&str>,
+            )?;
+            let exit_item = MenuItem::with_id(
+                app,
+                "exit",
+                "Exit (Stops Controller Sessions)",
+                true,
+                None::<&str>,
+            )?;
+            let menu =
+                Menu::with_items(app, &[&open_item, &pause_item, &restart_item, &exit_item])?;
+
+            let mut tray_builder = TrayIconBuilder::new()
+                .menu(&menu)
+                .tooltip("Brivexa — Background Controller Agent Active")
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open" => {
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                        }
+                    }
+                    "pause" => {
+                        tauri::async_runtime::spawn(async {
+                            let _ = pause_all_slots().await;
+                        });
+                    }
+                    "restart" => {
+                        tauri::async_runtime::spawn(async {
+                            let _ = restart_agent().await;
+                        });
+                    }
+                    "exit" => {
+                        tauri::async_runtime::block_on(async {
+                            let _ = send_ipc(IpcRequest::ShutdownAgent).await;
+                        });
+                        app.exit(0);
+                    }
+                    _ => {}
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            let _tray = tray_builder.build(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                // Spec §6.5: Close minimizes to tray while brivexa-agent continues running
+                let _ = window.hide();
+                api.prevent_close();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            agent_status,
+            create_pairing_code,
+            approve_pairing,
+            reject_pairing,
+            disconnect_slot,
+            identify_player,
+            request_slot_layout,
+            set_slot_motion,
+            pause_all_slots,
+            scan_running_processes,
+            revoke_device,
+            restart_agent,
+            check_system_health,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error running Brivexa desktop");
+}

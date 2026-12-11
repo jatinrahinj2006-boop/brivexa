@@ -1,0 +1,2 @@
+# Least-privilege udev rule for Brivexa virtual gamepads on Linux
+KERNEL=="uinput", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput"
