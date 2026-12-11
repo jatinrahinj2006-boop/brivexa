@@ -18,10 +18,32 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
 use tokio::sync::{watch, Mutex};
 use tracing::{info, warn};
+
+async fn serve_ipc_connection<S>(rt: Arc<AgentRuntime>, shutdown_tx: watch::Sender<bool>, stream: S)
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let (reader, mut writer) = tokio::io::split(stream);
+    let mut lines = BufReader::new(reader).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let response = match serde_json::from_str::<crate::ipc::IpcRequest>(&line) {
+            Ok(request) => crate::ipc::handle_ipc_request(&rt, request, &shutdown_tx).await,
+            Err(error) => crate::ipc::IpcResponse::Error {
+                message: error.to_string(),
+            },
+        };
+        if let Ok(mut output) = serde_json::to_vec(&response) {
+            output.push(b'\n');
+            if writer.write_all(&output).await.is_err() {
+                break;
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentConfig {
@@ -207,20 +229,7 @@ impl AgentRuntime {
                                 if let Ok((stream, _)) = res {
                                     let rt_conn = ipc_rt.clone();
                                     let tx = ipc_tx.clone();
-                                    tokio::spawn(async move {
-                                        let (r, mut w) = stream.into_split();
-                                        let mut lines = BufReader::new(r).lines();
-                                        while let Ok(Some(line)) = lines.next_line().await {
-                                            let resp = match serde_json::from_str::<crate::ipc::IpcRequest>(&line) {
-                                                Ok(req) => crate::ipc::handle_ipc_request(&rt_conn, req, &tx).await,
-                                                Err(e) => crate::ipc::IpcResponse::Error { message: e.to_string() },
-                                            };
-                                            if let Ok(mut out) = serde_json::to_vec(&resp) {
-                                                out.push(b'\n');
-                                                let _ = w.write_all(&out).await;
-                                            }
-                                        }
-                                    });
+                                    tokio::spawn(serve_ipc_connection(rt_conn, tx, stream));
                                 }
                             }
                             _ = ipc_stop.changed() => {
@@ -233,6 +242,53 @@ impl AgentRuntime {
                     }
                 });
             }
+        }
+
+        #[cfg(windows)]
+        {
+            let ipc_rt = self.clone();
+            let ipc_tx = shutdown_tx.clone();
+            let mut ipc_stop = shutdown_rx.clone();
+            let pipe_name = default_ipc_pipe_name();
+            tokio::spawn(async move {
+                let mut first_pipe_instance = true;
+                loop {
+                    let pipe = match tokio::net::windows::named_pipe::ServerOptions::new()
+                        .first_pipe_instance(first_pipe_instance)
+                        .create(pipe_name)
+                    {
+                        Ok(pipe) => pipe,
+                        Err(error) => {
+                            warn!("brivexa-agent could not create IPC pipe {pipe_name}: {error}");
+                            break;
+                        }
+                    };
+                    first_pipe_instance = false;
+
+                    let connection = tokio::select! {
+                        result = pipe.connect() => Some(result),
+                        result = ipc_stop.changed() => {
+                            if result.is_err() || *ipc_stop.borrow() {
+                                None
+                            } else {
+                                continue;
+                            }
+                        }
+                    };
+
+                    match connection {
+                        Some(Ok(())) => {
+                            let rt_conn = ipc_rt.clone();
+                            let tx = ipc_tx.clone();
+                            tokio::spawn(serve_ipc_connection(rt_conn, tx, pipe));
+                        }
+                        Some(Err(error)) => {
+                            warn!("brivexa-agent IPC pipe connection failed: {error}");
+                        }
+                        None => break,
+                    }
+                }
+            });
         }
 
         loop {
@@ -636,4 +692,9 @@ pub fn default_ipc_socket_path() -> PathBuf {
     } else {
         std::env::temp_dir().join("brivexa-agent.sock")
     }
+}
+
+#[cfg(windows)]
+pub fn default_ipc_pipe_name() -> &'static str {
+    r"\\.\pipe\brivexa-agent"
 }

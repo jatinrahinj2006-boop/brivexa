@@ -1,0 +1,10 @@
+{
+  "build": {
+    "beforeDevCommand": "cargo build --manifest-path ../core/Cargo.toml -p brivexa-agent && cargo build --manifest-path ../core/Cargo.toml --release -p brivexa-agent && npm run dev"
+  },
+  "bundle": {
+    "resources": {
+      "../../core/target/release/brivexa-agent.exe": "brivexa-agent.exe"
+    }
+  }
+}

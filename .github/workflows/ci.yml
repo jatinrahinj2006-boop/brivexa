@@ -2,9 +2,9 @@ name: Brivexa CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, master ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, master ]
 
 jobs:
   rust-core:
@@ -26,6 +26,21 @@ jobs:
       - name: Build Desktop UI
         working-directory: desktop
         run: npm ci && npm run build
+
+  windows-desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+      - name: Build Windows installer
+        working-directory: desktop
+        run: npm run tauri build -- --bundles nsis
 
   android-app:
     runs-on: ubuntu-latest

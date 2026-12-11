@@ -43,39 +43,69 @@ async fn send_ipc(req: IpcRequest) -> Result<IpcResponse, String> {
         .await
         .map_err(|_| "brivexa-agent IPC timed out after 3 seconds".to_string())?
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        tokio::time::timeout(Duration::from_secs(3), async {
+            let stream = tokio::net::windows::named_pipe::ClientOptions::new()
+                .open(brivexa_agent::default_ipc_pipe_name())
+                .map_err(|e| format!("brivexa-agent IPC pipe unavailable: {e}"))?;
+            let (r, mut w) = tokio::io::split(stream);
+            let mut line = serde_json::to_vec(&req).map_err(|e| e.to_string())?;
+            line.push(b'\n');
+            w.write_all(&line).await.map_err(|e| e.to_string())?;
+
+            let mut reader = BufReader::new(r);
+            let mut resp_line = String::new();
+            reader
+                .read_line(&mut resp_line)
+                .await
+                .map_err(|e| e.to_string())?;
+            serde_json::from_str::<IpcResponse>(&resp_line).map_err(|e| e.to_string())
+        })
+        .await
+        .map_err(|_| "brivexa-agent IPC timed out after 3 seconds".to_string())?
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = req;
-        Err("Named-pipe IPC client for Windows pending Windows build".into())
+        Err("Brivexa agent IPC is not supported on this platform".into())
     }
 }
 
-fn find_agent_binary() -> Option<PathBuf> {
+fn find_agent_binary(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let agent_name = if cfg!(windows) {
+        "brivexa-agent.exe"
+    } else {
+        "brivexa-agent"
+    };
+    if let Ok(resource_dir) = app.path().resource_dir() {
+        let bundled = resource_dir.join(agent_name);
+        if bundled.is_file() {
+            return Some(bundled);
+        }
+    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let sibling = dir.join(if cfg!(windows) {
-                "brivexa-agent.exe"
-            } else {
-                "brivexa-agent"
-            });
+            let sibling = dir.join(agent_name);
             if sibling.exists() {
                 return Some(sibling);
             }
         }
     }
-    let dev_bin =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../core/target/debug/brivexa-agent");
+    let dev_bin = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../core/target/debug")
+        .join(agent_name);
     if dev_bin.exists() {
         return Some(dev_bin);
     }
     None
 }
 
-async fn ensure_agent_running() {
+async fn ensure_agent_running(app: &tauri::AppHandle) {
     if send_ipc(IpcRequest::GetStatus).await.is_ok() {
         return;
     }
-    if let Some(bin) = find_agent_binary() {
+    if let Some(bin) = find_agent_binary(app) {
         let _ = Command::new(bin)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -182,10 +212,10 @@ async fn revoke_device(device_id: String) -> Result<IpcResponse, String> {
 }
 
 #[tauri::command]
-async fn restart_agent() -> Result<(), String> {
+async fn restart_agent(app: tauri::AppHandle) -> Result<(), String> {
     let _ = send_ipc(IpcRequest::ShutdownAgent).await;
     tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-    ensure_agent_running().await;
+    ensure_agent_running(&app).await;
     Ok(())
 }
 
@@ -230,8 +260,9 @@ fn check_uinput() -> (bool, String) {
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
-            tauri::async_runtime::spawn(async {
-                ensure_agent_running().await;
+            let app_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                ensure_agent_running(&app_handle).await;
             });
 
             let open_item = MenuItem::with_id(app, "open", "Open Dashboard", true, None::<&str>)?;
@@ -270,8 +301,9 @@ fn main() {
                         });
                     }
                     "restart" => {
-                        tauri::async_runtime::spawn(async {
-                            let _ = restart_agent().await;
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = restart_agent(app).await;
                         });
                     }
                     "exit" => {
