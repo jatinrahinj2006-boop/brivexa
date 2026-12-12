@@ -27,11 +27,13 @@ import {
   disconnectSlot,
   fetchAgentStatus,
   fetchSystemHealth,
+  grantSnapJoystick,
   identifyPlayer,
   isTauriRuntime,
   pauseAllSlots,
   rejectPairing,
   requestSlotLayout,
+  restartAgent,
   scanRunningProcesses,
   setSlotMotion,
   type AgentStatusResponse,
@@ -105,6 +107,8 @@ export default function App() {
   const [newGamePath, setNewGamePath] = useState("");
   const [runningProcs, setRunningProcs] = useState<string[]>([]);
   const [diagNote, setDiagNote] = useState<string | null>(null);
+  const [snapBusy, setSnapBusy] = useState<string | null>(null);
+  const [healthNote, setHealthNote] = useState<string | null>(null);
   const railRef = useRef<HTMLElement | null>(null);
   const dragState = useRef({ active: false, startX: 0, scrollLeft: 0, moved: false });
   const [isDraggingRail, setIsDraggingRail] = useState(false);
@@ -175,6 +179,29 @@ export default function App() {
     };
   }, []);
 
+  const refreshSystemHealth = async () => {
+    try {
+      const health = await fetchSystemHealth();
+      if (health) setSysHealth(health);
+    } catch (e) {
+      setIpcError(String(e));
+    }
+  };
+
+  const handleGrantSnapJoystick = async (snap: string) => {
+    setSnapBusy(snap);
+    setHealthNote(null);
+    try {
+      const message = await grantSnapJoystick(snap);
+      setHealthNote(message);
+      await refreshSystemHealth();
+    } catch (e) {
+      setHealthNote(String(e));
+    } finally {
+      setSnapBusy(null);
+    }
+  };
+
   const slots =
     agentStatus?.slots ??
     [1, 2, 3, 4].map((n) => ({
@@ -209,6 +236,16 @@ export default function App() {
     slots.find((s) => s.player_slot === selectedSlot && s.connected) ??
     connectedSlots[0] ??
     null;
+
+  const disconnectedAdapters = agentStatus ? slots.filter((s) => !s.adapter_ready) : [];
+  const blockedEmulatorSnaps = (sysHealth?.snap_joystick ?? []).filter(
+    (s) => s.emulator && !s.connected,
+  );
+  const missingVirtualPads =
+    sysHealth != null &&
+    sysHealth.os === "linux" &&
+    sysHealth.uinput_accessible &&
+    sysHealth.virtual_gamepads.length === 0;
 
   const visibleTabs = TABS.filter((t) => mode === "advanced" || !t.advancedOnly);
 
@@ -455,6 +492,98 @@ export default function App() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+
+          {(blockedEmulatorSnaps.length > 0 ||
+            disconnectedAdapters.length > 0 ||
+            missingVirtualPads) && (
+            <div
+              className="panel"
+              style={{
+                borderColor: "var(--accent-primary)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+              }}
+            >
+              <div>
+                <h2 className="panel-title">Emulator cannot see the virtual controller</h2>
+                <p className="panel-sub">
+                  DSU/Cemuhook only carries motion. Buttons and sticks come from a virtual
+                  gamepad, which must be visible to the emulator.
+                </p>
+              </div>
+
+              {blockedEmulatorSnaps.map((snap) => (
+                <div
+                  key={snap.snap}
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                  }}
+                >
+                  <div style={{ fontSize: 13, maxWidth: 640 }}>
+                    <strong>{snap.snap}</strong> is installed as a Snap and its{" "}
+                    <span className="mono">joystick</span> interface is disconnected, so it is
+                    blocked from reading <span className="mono">/dev/input</span> and shows no
+                    gamepad.
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={snapBusy !== null}
+                      onClick={() => handleGrantSnapJoystick(snap.snap)}
+                    >
+                      {snapBusy === snap.snap ? "Waiting for authentication…" : "Grant joystick access"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        navigator.clipboard?.writeText(`sudo snap connect ${snap.snap}:joystick`)
+                      }
+                    >
+                      Copy command
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {missingVirtualPads && (
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13 }}>
+                  <span>
+                    <span className="mono">/dev/uinput</span> is accessible but the agent has not
+                    created a Brivexa gamepad yet.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={async () => {
+                      await restartAgent();
+                      await refreshSystemHealth();
+                    }}
+                  >
+                    Restart agent
+                  </button>
+                </div>
+              )}
+
+              {disconnectedAdapters.length > 0 && (
+                <div style={{ fontSize: 13 }}>
+                  Output adapter not ready for bay{" "}
+                  <span className="mono">
+                    {disconnectedAdapters.map((s) => `0${s.player_slot}`).join(", ")}
+                  </span>
+                  : <span className="mono">{disconnectedAdapters[0].adapter_detail}</span>
+                </div>
+              )}
+
+              {healthNote && <div className="status-pill">{healthNote}</div>}
             </div>
           )}
 
@@ -906,12 +1035,17 @@ export default function App() {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr><td><strong>Yuzu / Forks</strong></td><td>uinput / XInput</td><td className="mono">DSU 26760</td><td>Primary Target</td></tr>
+                  <tr><td><strong>Yuzu / Eden / Forks</strong></td><td>uinput / XInput</td><td className="mono">DSU 26760</td><td>Motion verified; gamepad needs SDL/joystick access</td></tr>
                   <tr><td><strong>Ryujinx</strong></td><td>uinput / XInput</td><td className="mono">DSU 26760</td><td>Pending Test</td></tr>
                   <tr><td><strong>Dolphin</strong></td><td>uinput / XInput</td><td className="mono">DSU 26760</td><td>Pending Test</td></tr>
                   <tr><td><strong>Cemu</strong></td><td>uinput / XInput</td><td className="mono">DSU 26760 + Touch</td><td>Pending Test</td></tr>
                 </tbody>
               </table>
+              <p className="panel-sub" style={{ marginTop: 10 }}>
+                Cemuhook/DSU is a motion protocol only. Buttons and sticks come from the virtual
+                gamepad; Snap-confined emulators also need the <span className="mono">joystick</span>{" "}
+                interface before <span className="mono">/dev/input</span> is visible.
+              </p>
             </div>
           )}
 
@@ -922,19 +1056,89 @@ export default function App() {
                   <h2 className="panel-title">Driver &amp; Adapter Status</h2>
                   <p className="panel-sub">User-consented driver setup only; never silent.</p>
                 </div>
+                <button type="button" className="btn" onClick={refreshSystemHealth}>
+                  Re-check
+                </button>
               </div>
               <div className="kv-row">
                 <span className="kv-label">Linux /dev/uinput</span>
                 <span className="mono">{sysHealth ? sysHealth.uinput_detail : "Run in Tauri"}</span>
               </div>
               <div className="kv-row">
+                <span className="kv-label">Virtual gamepads</span>
+                <span className="mono">
+                  {sysHealth == null
+                    ? "Run in Tauri"
+                    : sysHealth.virtual_gamepads.length > 0
+                      ? sysHealth.virtual_gamepads.map((pad) => pad.name).join(" · ")
+                      : sysHealth.os === "linux"
+                        ? "None — restart the agent"
+                        : "Not applicable on this OS"}
+                </span>
+              </div>
+              <div className="kv-row">
                 <span className="kv-label">Cemuhook DSU Server</span>
-                <span className="mono">Built-in (127.0.0.1:26760)</span>
+                <span className="mono">
+                  Built-in ({`127.0.0.1:${agentStatus?.dsu_port ?? 26760}`}) · motion + touch
+                </span>
               </div>
               <div className="kv-row">
                 <span className="kv-label">Windows 11 XInput</span>
-                <span className="mono">ViGEmBus modular boundary</span>
+                <span className="mono">
+                  ViGEmBus modular boundary · requires the ViGEmBus driver + ViGEmClient.dll
+                </span>
               </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div className="kv-label">Snap-confined emulators</div>
+                {sysHealth == null ? (
+                  <span className="mono" style={{ fontSize: 12 }}>
+                    Run in Tauri to inspect Snap interfaces
+                  </span>
+                ) : sysHealth.snap_joystick.length === 0 ? (
+                  <span className="mono" style={{ fontSize: 12 }}>
+                    No Snap applications expose a joystick plug
+                  </span>
+                ) : (
+                  sysHealth.snap_joystick.map((snap) => (
+                    <div
+                      key={snap.snap}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 10,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span style={{ fontSize: 13 }}>
+                        <span className="mono">{snap.snap}</span>{" "}
+                        <span className="mono" style={{ color: "var(--text-muted)" }}>
+                          {snap.connected ? "joystick connected" : "joystick blocked"}
+                        </span>
+                        {!snap.connected && snap.emulator && (
+                          <span style={{ color: "var(--text-muted)" }}>
+                            {" "}
+                            — cannot read /dev/input
+                          </span>
+                        )}
+                      </span>
+                      {!snap.connected && snap.emulator && (
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={snapBusy !== null}
+                          onClick={() => handleGrantSnapJoystick(snap.snap)}
+                        >
+                          {snapBusy === snap.snap ? "Waiting…" : "Grant access"}
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {healthNote && <div className="status-pill">{healthNote}</div>}
             </div>
           )}
 

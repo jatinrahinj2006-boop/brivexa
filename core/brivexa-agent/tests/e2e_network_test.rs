@@ -53,6 +53,15 @@ async fn end_to_end_tcp_pairing_and_encrypted_udp_input_plus_ping() {
         dsu_port,
         watchdog_timeout_ms: 500,
         config_dir: tmp_dir.clone(),
+        ..AgentConfig::default()
+    };
+    // Isolate the test's IPC socket so a test run can never unlink the socket
+    // of a live production agent (which made the desktop app lose its link).
+    #[cfg(unix)]
+    let cfg = {
+        let mut cfg = cfg;
+        cfg.ipc_socket_path = Some(tmp_dir.join("agent.sock"));
+        cfg
     };
 
     let rt = Arc::new(AgentRuntime::new(cfg));

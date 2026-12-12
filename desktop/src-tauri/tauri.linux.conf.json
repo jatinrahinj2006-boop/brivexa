@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../../core/target/release/brivexa-agent": "brivexa-agent"
+    }
+  }
+}

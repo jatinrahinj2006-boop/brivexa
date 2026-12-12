@@ -1,6 +1,8 @@
 use brivexa_input::{InputProcessor, NormalizedOutputState};
 use brivexa_outputs::dsu::DsuSharedState;
-use brivexa_outputs::{create_adapter_for_slot, NullOrTestAdapter, OutputAdapter};
+use brivexa_outputs::{
+    create_adapter_for_slot, NullOrTestAdapter, OutputAdapter, UnavailableAdapter,
+};
 use brivexa_protocol::crypto::SessionCipher;
 use brivexa_protocol::layout::LayoutSnapshot;
 use brivexa_protocol::replay::ReplayWindow;
@@ -86,8 +88,14 @@ impl PlayerPipeline {
         let adapter: Box<dyn OutputAdapter> = if use_test_adapter {
             Box::new(NullOrTestAdapter::new(default_kind))
         } else {
-            create_adapter_for_slot(player_slot, default_kind)
-                .unwrap_or_else(|_| Box::new(NullOrTestAdapter::new(default_kind)))
+            create_adapter_for_slot(player_slot, default_kind).unwrap_or_else(|error| {
+                tracing::warn!(
+                    player_slot,
+                    kind = ?default_kind,
+                    "virtual output adapter unavailable: {error}"
+                );
+                Box::new(UnavailableAdapter::new(default_kind, error.to_string()))
+            })
         };
         Self {
             player_slot,

@@ -37,6 +37,49 @@ pub trait OutputAdapter: Send {
     fn health(&self) -> AdapterHealth;
 }
 
+/// Adapter returned when the platform virtual device could not be created.
+///
+/// It keeps the player pipeline alive (input still decodes, the phone still
+/// shows as connected) while reporting `ready = false` with the real failure
+/// reason. This prevents a silent fallback to a test adapter that used to make
+/// the desktop look healthy even though no gamepad existed for the emulator.
+#[derive(Debug)]
+pub struct UnavailableAdapter {
+    pub kind: OutputAdapterKind,
+    pub reason: String,
+}
+
+impl UnavailableAdapter {
+    pub fn new(kind: OutputAdapterKind, reason: impl Into<String>) -> Self {
+        Self {
+            kind,
+            reason: reason.into(),
+        }
+    }
+}
+
+impl OutputAdapter for UnavailableAdapter {
+    fn kind(&self) -> OutputAdapterKind {
+        self.kind
+    }
+
+    fn apply_state(&mut self, _state: &NormalizedOutputState) -> Result<(), OutputError> {
+        Ok(())
+    }
+
+    fn neutralize(&mut self) -> Result<(), OutputError> {
+        Ok(())
+    }
+
+    fn health(&self) -> AdapterHealth {
+        AdapterHealth {
+            kind: self.kind,
+            ready: false,
+            detail: self.reason.clone(),
+        }
+    }
+}
+
 /// Deterministic in-memory adapter used for automated tests and live diagnostics loopback.
 #[derive(Debug)]
 pub struct NullOrTestAdapter {

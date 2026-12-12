@@ -200,22 +200,78 @@ struct WindowsVigemAdapter {
     last_state: NormalizedOutputState,
 }
 
+/// Locates `ViGEmClient.dll`. The client DLL is *not* installed by the ViGEmBus
+/// driver installer, so a plain `LoadLibraryA("ViGEmClient.dll")` misses it on
+/// most machines even when the driver is present. Prefer the directory next to
+/// the agent binary, then the usual install locations, then PATH.
+#[cfg(target_os = "windows")]
+fn load_vigem_client() -> (windows_sys::Win32::Foundation::HMODULE, String) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::LibraryLoader::{LoadLibraryA, LoadLibraryW};
+
+    fn wide(path: &std::path::Path) -> Vec<u16> {
+        path.as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("ViGEmClient.dll"));
+            candidates.push(dir.join("resources").join("ViGEmClient.dll"));
+        }
+    }
+    candidates.push(std::path::PathBuf::from(r"C:\Program Files\ViGEmBus\ViGEmClient.dll"));
+    candidates.push(std::path::PathBuf::from(
+        r"C:\Program Files (x86)\ViGEmBus\ViGEmClient.dll",
+    ));
+    candidates.push(std::path::PathBuf::from(r"C:\Windows\System32\ViGEmClient.dll"));
+
+    for candidate in &candidates {
+        if !candidate.is_file() {
+            continue;
+        }
+        let handle = unsafe { LoadLibraryW(wide(candidate).as_ptr()) };
+        if !handle.is_null() {
+            return (handle, format!("ViGEmClient.dll loaded from {}", candidate.display()));
+        }
+    }
+
+    let handle = unsafe { LoadLibraryA(b"ViGEmClient.dll\0".as_ptr()) };
+    if handle.is_null() {
+        (
+            handle,
+            format!(
+                "ViGEmClient.dll not found. Place it next to brivexa-agent.exe or in \
+                 C:\\Program Files\\ViGEmBus (installing the ViGEmBus driver alone is not enough). \
+                 Searched: {}",
+                candidates
+                    .iter()
+                    .map(|p| p.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        )
+    } else {
+        (handle, "ViGEmClient.dll loaded from PATH".into())
+    }
+}
+
 #[cfg(target_os = "windows")]
 impl WindowsVigemAdapter {
     fn new(slot_index: u8, requested: OutputAdapterKind) -> Self {
-        use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryA};
+        use windows_sys::Win32::System::LibraryLoader::GetProcAddress;
 
         unsafe {
-            let lib = LoadLibraryA(b"ViGEmClient.dll\0".as_ptr());
+            let (lib, load_detail) = load_vigem_client();
             if lib.is_null() {
                 return Self {
                     slot_index,
                     requested,
                     vigem: None,
-                    detail: format!(
-                        "ViGEmClient.dll not found for Player {} ({requested:?}); install ViGEmBus in Driver Center",
-                        slot_index
-                    ),
+                    detail: format!("Player {slot_index} ({requested:?}): {load_detail}"),
                     last_state: NormalizedOutputState::neutral(),
                 };
             }
@@ -248,15 +304,25 @@ impl WindowsVigemAdapter {
             let fn_free = load_sym!(b"vigem_free\0", unsafe extern "C" fn(*mut core::ffi::c_void));
 
             let client = fn_alloc();
-            if client.is_null() || fn_connect(client) != 0x2000_0000 {
-                if !client.is_null() {
-                    fn_free(client);
-                }
+            if client.is_null() {
                 return Self {
                     slot_index,
                     requested,
                     vigem: None,
-                    detail: format!("ViGEmBus driver not connected for Player {slot_index} ({requested:?})"),
+                    detail: format!("{load_detail}; ViGEmClient allocation failed"),
+                    last_state: NormalizedOutputState::neutral(),
+                };
+            }
+            let connect_error = fn_connect(client);
+            if connect_error != 0x2000_0000 {
+                fn_free(client);
+                return Self {
+                    slot_index,
+                    requested,
+                    vigem: None,
+                    detail: format!(
+                        "{load_detail}; ViGEmBus driver is not installed or not reachable (connect error 0x{connect_error:08X})"
+                    ),
                     last_state: NormalizedOutputState::neutral(),
                 };
             }
@@ -266,7 +332,12 @@ impl WindowsVigemAdapter {
             } else {
                 fn_x360_alloc()
             };
-            if target.is_null() || fn_target_add(client, target) != 0x2000_0000 {
+            let attach_error = if target.is_null() {
+                u32::MAX
+            } else {
+                fn_target_add(client, target)
+            };
+            if target.is_null() || attach_error != 0x2000_0000 {
                 if !target.is_null() {
                     fn_target_free(target);
                 }
@@ -276,7 +347,9 @@ impl WindowsVigemAdapter {
                     slot_index,
                     requested,
                     vigem: None,
-                    detail: format!("Failed to attach virtual {requested:?} target for Player {slot_index}"),
+                    detail: format!(
+                        "{load_detail}; failed to attach virtual {requested:?} target (error 0x{attach_error:08X})"
+                    ),
                     last_state: NormalizedOutputState::neutral(),
                 };
             }
@@ -312,7 +385,7 @@ impl WindowsVigemAdapter {
                     fn_x360_update,
                     fn_ds4_update,
                 }),
-                detail: format!("ViGEmBus {requested:?} active for Player {slot_index}"),
+                detail: format!("ViGEmBus {requested:?} active for Player {slot_index} ({load_detail})"),
                 last_state: NormalizedOutputState::neutral(),
             }
         }

@@ -2,6 +2,17 @@
 
 Local-first, zero-latency universal smartphone controller for **Windows** and **Linux**. Turn Android smartphones into configurable gamepads, gyro motion controllers, touchpads, keyboard/mouse surfaces, and custom layouts for PC games and emulators—up to **4 independent players** over local Wi-Fi or USB ADB reverse-tether.
 
+## Download
+
+Grab the latest files from **[GitHub Releases](https://github.com/jatinrahinj2006-boop/brivexa/releases)**:
+
+- **Android (8.0+):** `Brivexa-<version>-android.apk` — install directly (no Play Store), allow installs from your browser/file manager.
+- **Windows 10/11:** `Brivexa-<version>-windows-x64-setup.exe` — unsigned, so SmartScreen may warn. See the driver notes below.
+- **Linux:** `.deb` (Ubuntu/Debian) or `.AppImage` (any distro).
+
+Every release includes `SHA256SUMS.txt`; verify downloads with `sha256sum -c SHA256SUMS.txt`.
+Build and release instructions for maintainers live in [`docs/RELEASING.md`](docs/RELEASING.md).
+
 ## Core Principles
 - **Local-First & Zero-Cost:** Works completely over your LAN or USB without mandatory accounts, cloud relays, ads, or subscriptions.
 - **Separation of Input & Output:** The visual layout on your phone is independent of the PC virtual controller protocol (`XInput`, Linux `uinput`, keyboard/mouse, or Cemuhook/DSU motion).

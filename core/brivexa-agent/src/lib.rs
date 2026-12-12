@@ -1,5 +1,6 @@
 pub mod ipc;
 pub mod pairing;
+pub mod platform;
 pub mod slots;
 pub mod watcher;
 
@@ -53,6 +54,12 @@ pub struct AgentConfig {
     pub dsu_port: u16,
     pub watchdog_timeout_ms: u64,
     pub config_dir: PathBuf,
+    /// Override the per-user IPC socket path. `None` uses
+    /// [`default_ipc_socket_path`]. Tests must set a unique path so they never
+    /// unlink the socket of a live production agent.
+    #[cfg(unix)]
+    #[serde(default)]
+    pub ipc_socket_path: Option<PathBuf>,
 }
 
 impl Default for AgentConfig {
@@ -65,6 +72,8 @@ impl Default for AgentConfig {
             dsu_port: 26760,
             watchdog_timeout_ms: 200,
             config_dir,
+            #[cfg(unix)]
+            ipc_socket_path: None,
         }
     }
 }
@@ -114,7 +123,7 @@ impl AgentRuntime {
     ) -> std::io::Result<()> {
         let tcp_addr = format!("0.0.0.0:{}", self.config.tcp_port);
         let udp_addr = format!("0.0.0.0:{}", self.config.udp_port);
-        let dsu_addr = format!("127.0.0.1:{}", self.config.dsu_port);
+        let dsu_addr = format!("0.0.0.0:{}", self.config.dsu_port);
 
         let tcp_listener = TcpListener::bind(&tcp_addr).await?;
         let udp_socket = Arc::new(UdpSocket::bind(&udp_addr).await?);
@@ -215,11 +224,25 @@ impl AgentRuntime {
             let ipc_rt = self.clone();
             let ipc_tx = shutdown_tx.clone();
             let mut ipc_stop = shutdown_rx.clone();
-            let sock_path = default_ipc_socket_path();
-            let _ = std::fs::remove_file(&sock_path);
+            let sock_path = self
+                .config
+                .ipc_socket_path
+                .clone()
+                .unwrap_or_else(default_ipc_socket_path);
             if let Some(parent) = sock_path.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
+            // Never steal the socket of an agent that is still serving it
+            // (e.g. a second instance or a test run). Only remove a stale file
+            // left behind by a crashed process.
+            if sock_path.exists() && std::os::unix::net::UnixStream::connect(&sock_path).is_ok() {
+                warn!(
+                    "another brivexa-agent is already listening on {}; not starting a second IPC server",
+                    sock_path.display()
+                );
+                return Ok(());
+            }
+            let _ = std::fs::remove_file(&sock_path);
             if let Ok(listener) = tokio::net::UnixListener::bind(&sock_path) {
                 info!("brivexa-agent IPC listening on {}", sock_path.display());
                 tokio::spawn(async move {

@@ -1,7 +1,8 @@
 # Rust / Cargo
 /core/target/
 **/target/
-Cargo.lock
+# Application lockfiles (Cargo.lock) are intentionally committed for
+# reproducible release builds — do not ignore them.
 
 # Node / Tauri / Frontend
 node_modules/
@@ -20,6 +21,7 @@ dist/
 
 # Signing Keys & Secrets (NEVER COMMIT)
 *.jks
+/desktop/brivexa-release.jks.b64
 *.keystore
 *.p12
 *.pem
@@ -37,3 +39,4 @@ Thumbs.db
 .idea/
 /HANDOFF_OPENCODE.md
 /HANDOFF_RELEASE.md
+/HANDOFF_EMULATOR_DSU.md

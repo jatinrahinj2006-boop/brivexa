@@ -1,0 +1,268 @@
+name: Release
+
+# Cut a release by pushing a version tag, e.g.:
+#   git tag -a v0.1.0 -m "Brivexa v0.1.0"
+#   git push origin v0.1.0
+#
+# Builds Linux (.deb + .AppImage), Windows (NSIS installer) and Android (APK),
+# generates SHA-256 checksums, and creates a DRAFT GitHub Release. Review the
+# draft and press "Publish release" when you are happy with the assets.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify before release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust core tests
+        working-directory: core
+        run: cargo test --workspace
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Desktop frontend build
+        working-directory: desktop
+        run: npm ci && npm run build
+
+  linux:
+    name: Linux desktop
+    needs: verify
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            core -> target
+            desktop/src-tauri -> target
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install Linux bundling dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: Install frontend dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build Linux bundles
+        working-directory: desktop
+        run: npm run tauri build -- --bundles deb,appimage
+
+      - name: Collect Linux assets
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p release-assets
+          cp src-tauri/target/release/bundle/deb/*.deb \
+             "release-assets/Brivexa-${VERSION}-linux-amd64.deb"
+          cp src-tauri/target/release/bundle/appimage/*.AppImage \
+             "release-assets/Brivexa-${VERSION}-linux-amd64.AppImage"
+        working-directory: desktop
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-assets
+          path: desktop/release-assets/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows desktop
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            core -> target
+            desktop/src-tauri -> target
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build Windows installer
+        working-directory: desktop
+        run: npm run tauri build -- --bundles nsis
+
+      - name: Collect Windows assets
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p release-assets
+          cp src-tauri/target/release/bundle/nsis/*.exe \
+             "release-assets/Brivexa-${VERSION}-windows-x64-setup.exe"
+        working-directory: desktop
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-assets
+          path: desktop/release-assets/*
+          if-no-files-found: error
+
+  android:
+    name: Android APK
+    needs: verify
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      BRIVEXA_VERSION_NAME: ${{ github.ref_name }}
+      BRIVEXA_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Strip leading v from version name
+        run: echo "BRIVEXA_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Run unit tests
+        working-directory: android
+        run: ./gradlew testDebugUnitTest
+
+      - name: Configure release signing
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        working-directory: android
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/brivexa-release.jks
+          cat > keystore.properties <<EOF
+          storeFile=brivexa-release.jks
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          EOF
+
+      - name: Build signed release APK
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        working-directory: android
+        run: ./gradlew assembleRelease
+
+      - name: Build debug APK (no signing secrets configured)
+        if: env.ANDROID_KEYSTORE_BASE64 == ''
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Collect Android asset
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p release-assets
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk \
+               "release-assets/Brivexa-${VERSION}-android.apk"
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk \
+               "release-assets/Brivexa-${VERSION}-android-debug-unsigned.apk"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-assets
+          path: release-assets/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish draft release
+    needs: [linux, windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: |
+          ls -la
+          # Write outside the directory first so the glob never includes the
+          # checksum file itself.
+          sha256sum * > /tmp/SHA256SUMS.txt
+          mv /tmp/SHA256SUMS.txt SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Brivexa ${{ github.ref_name }}
+          draft: true
+          prerelease: false
+          files: release-assets/*
+          body: |
+            **Brivexa ${{ github.ref_name }}** — first public build.
+
+            Turn Android phones into local-first gamepads, gyro controllers,
+            touchpads and keyboard/mouse surfaces for PC games and emulators
+            (up to 4 players) over your LAN or USB.
+
+            ### Downloads
+            - **Android:** `Brivexa-<version>-android.apk`
+              (if no signing key was configured, the file name contains
+              `debug-unsigned` and is for testing only)
+            - **Windows:** `Brivexa-<version>-windows-x64-setup.exe`
+            - **Linux:** `.deb` (Ubuntu/Debian) or `.AppImage` (any distro)
+
+            ### Verify your download
+            Every asset is listed in `SHA256SUMS.txt`:
+
+            ```bash
+            sha256sum -c SHA256SUMS.txt
+            ```
+
+            ### Install notes
+            - **Android:** allow installs from your browser/file manager.
+              Pairing uses a QR code / code shown on the PC.
+            - **Windows:** the installer is unsigned, so SmartScreen may warn.
+              The virtual gamepad needs the **ViGEmBus** driver plus
+              `ViGEmClient.dll` (see the Driver Center). Cemuhook/DSU motion
+              needs no driver.
+            - **Linux:** install the `.deb` with your package manager, or run
+              the `.AppImage`. For `/dev/uinput` access, run
+              `scripts/linux/install-uinput-rules.sh` once and log back in.
+              Snap-confined emulators also need `joystick` access
+              (`sudo snap connect <snap>:joystick`).
+
+            ### Emulator note
+            Cemuhook/DSU is a **motion-only** protocol in Yuzu/Eden/Ryujinx;
+            buttons and sticks come from the virtual gamepad. See the
+            compatibility matrix and Driver Center in the app.

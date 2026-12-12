@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use brivexa_agent::ipc::{IpcRequest, IpcResponse};
+use brivexa_agent::platform::{self, SnapJoystickStatus, VirtualGamepad};
 use serde::Serialize;
 use std::net::UdpSocket;
 use std::path::PathBuf;
@@ -17,6 +18,8 @@ struct SystemHealth {
     uinput_accessible: bool,
     uinput_detail: String,
     lan_ips: Vec<String>,
+    virtual_gamepads: Vec<VirtualGamepad>,
+    snap_joystick: Vec<SnapJoystickStatus>,
 }
 
 async fn send_ipc(req: IpcRequest) -> Result<IpcResponse, String> {
@@ -101,16 +104,47 @@ fn find_agent_binary(app: &tauri::AppHandle) -> Option<PathBuf> {
     None
 }
 
-async fn ensure_agent_running(app: &tauri::AppHandle) {
-    if send_ipc(IpcRequest::GetStatus).await.is_ok() {
+async fn wait_for_agent(timeout: Duration) -> bool {
+    let deadline = tokio::time::Instant::now() + timeout;
+    while tokio::time::Instant::now() < deadline {
+        if send_ipc(IpcRequest::GetStatus).await.is_ok() {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    false
+}
+
+async fn wait_for_agent_gone(timeout: Duration) -> bool {
+    let deadline = tokio::time::Instant::now() + timeout;
+    while tokio::time::Instant::now() < deadline {
+        if send_ipc(IpcRequest::GetStatus).await.is_err() {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    false
+}
+
+async fn ensure_agent_running(app: &tauri::AppHandle, force_restart: bool) {
+    if force_restart {
+        let _ = send_ipc(IpcRequest::ShutdownAgent).await;
+        // Wait for the old agent to actually release the socket/ports instead
+        // of sleeping a fixed 250 ms and racing a still-running process.
+        let _ = wait_for_agent_gone(Duration::from_secs(3)).await;
+    } else if send_ipc(IpcRequest::GetStatus).await.is_ok() {
         return;
     }
+
     if let Some(bin) = find_agent_binary(app) {
         let _ = Command::new(bin)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn();
+        // Give the freshly spawned agent a chance to bind its ports and IPC
+        // socket so the first dashboard poll does not race startup.
+        let _ = wait_for_agent(Duration::from_secs(4)).await;
     }
 }
 
@@ -214,8 +248,8 @@ async fn revoke_device(device_id: String) -> Result<IpcResponse, String> {
 #[tauri::command]
 async fn restart_agent(app: tauri::AppHandle) -> Result<(), String> {
     let _ = send_ipc(IpcRequest::ShutdownAgent).await;
-    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-    ensure_agent_running(&app).await;
+    let _ = wait_for_agent_gone(Duration::from_secs(3)).await;
+    ensure_agent_running(&app, false).await;
     Ok(())
 }
 
@@ -235,7 +269,47 @@ async fn check_system_health() -> SystemHealth {
         uinput_accessible,
         uinput_detail,
         lan_ips,
+        virtual_gamepads: platform::virtual_gamepads(),
+        snap_joystick: platform::snap_joystick_status(),
     }
+}
+
+/// Grants the `joystick` snap interface to an emulator installed from the Snap
+/// Store. Snap confinement hides `/dev/input` from the app until this is done,
+/// which makes the virtual gamepad invisible even while DSU motion still works.
+#[tauri::command]
+async fn grant_snap_joystick(snap: String) -> Result<String, String> {
+    if snap.is_empty()
+        || !snap
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err("invalid snap name".into());
+    }
+
+    tokio::task::spawn_blocking(move || {
+        let target = format!("{snap}:joystick");
+        // `pkexec` raises the desktop authentication prompt; snapd still
+        // enforces its own policy for the privileged `snap connect` call.
+        let output = Command::new("pkexec")
+            .args(["snap", "connect", &target])
+            .output()
+            .map_err(|e| {
+                format!("could not launch pkexec ({e}); run `sudo snap connect {target}` manually")
+            })?;
+        if output.status.success() {
+            Ok(format!("Joystick access granted to {snap}"))
+        } else {
+            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            Err(if stderr.is_empty() {
+                format!("snap connect failed; run `sudo snap connect {target}` manually")
+            } else {
+                format!("snap connect failed: {stderr}")
+            })
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn check_uinput() -> (bool, String) {
@@ -262,7 +336,9 @@ fn main() {
         .setup(|app| {
             let app_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                ensure_agent_running(&app_handle).await;
+                // Reuse a healthy agent instead of killing it on every launch.
+                // Force-restart is available from the tray menu / Driver Center.
+                ensure_agent_running(&app_handle, false).await;
             });
 
             let open_item = MenuItem::with_id(app, "open", "Open Dashboard", true, None::<&str>)?;
@@ -342,6 +418,7 @@ fn main() {
             revoke_device,
             restart_agent,
             check_system_health,
+            grant_snap_joystick,
         ])
         .run(tauri::generate_context!())
         .expect("error running Brivexa desktop");

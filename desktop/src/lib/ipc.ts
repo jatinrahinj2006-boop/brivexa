@@ -73,11 +73,24 @@ export interface PairingCodeResponse {
   ttl_seconds: number;
 }
 
+export interface VirtualGamepad {
+  name: string;
+  event_nodes: string[];
+}
+
+export interface SnapJoystickStatus {
+  snap: string;
+  connected: boolean;
+  emulator: boolean;
+}
+
 export interface SystemHealth {
   os: string;
   uinput_accessible: boolean;
   uinput_detail: string;
   lan_ips: string[];
+  virtual_gamepads: VirtualGamepad[];
+  snap_joystick: SnapJoystickStatus[];
 }
 
 export function isTauriRuntime(): boolean {
@@ -137,4 +150,14 @@ export async function scanRunningProcesses(): Promise<string[]> {
 export async function fetchSystemHealth(): Promise<SystemHealth | null> {
   if (!isTauriRuntime()) return null;
   return await invoke<SystemHealth>("check_system_health");
+}
+
+export async function grantSnapJoystick(snap: string): Promise<string> {
+  if (!isTauriRuntime()) return "Run in Tauri";
+  return await invoke<string>("grant_snap_joystick", { snap });
+}
+
+export async function restartAgent(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("restart_agent");
 }
