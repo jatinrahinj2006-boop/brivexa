@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.zxing.BarcodeFormat
@@ -238,7 +239,7 @@ fun BrivexaMobileApp(
     var editMode by remember { mutableStateOf(false) }
     var editingDraft by remember { mutableStateOf<ControllerLayoutConfig?>(null) }
     var selectedWidgetId by remember { mutableStateOf<String?>(null) }
-    var snapToGrid by remember { mutableStateOf(true) }
+    var snapToGrid by remember { mutableStateOf(false) }
     var showAddWidgetDialog by remember { mutableStateOf(false) }
     var showSaveLayoutDialog by remember { mutableStateOf(false) }
 
@@ -581,7 +582,9 @@ fun BrivexaMobileApp(
 
                                 if (!editMode) {
                                     Row(
-                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -643,7 +646,9 @@ fun BrivexaMobileApp(
 
                             if (editMode && editingDraft != null) {
                                 Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     SmallEditChip("+ Add", BrivexaCrimson) { showAddWidgetDialog = true }
@@ -738,55 +743,80 @@ fun BrivexaMobileApp(
                         if (editMode && editingDraft != null) {
                             val sel = editingDraft!!.widgets.firstOrNull { it.id == selectedWidgetId }
                             if (sel != null) {
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(BrivexaSurface)
                                         .border(1.dp, BrivexaCyan.copy(alpha = 0.35f))
                                         .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
-                                    Column(modifier = Modifier.width(76.dp)) {
-                                        Text(sel.label, color = BrivexaText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        Text(sel.binding, color = BrivexaCyan, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("Size ${(sel.size * 100).toInt()}%", color = BrivexaMuted, fontSize = 10.sp)
-                                        Slider(
-                                            value = sel.size,
-                                            onValueChange = { ns ->
-                                                editingDraft = editingDraft?.let { d ->
-                                                    d.copy(widgets = d.widgets.map { if (it.id == sel.id) it.copy(size = ns) else it })
-                                                }
-                                            },
-                                            valueRange = 0.06f..0.40f,
-                                            modifier = Modifier.height(26.dp),
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(0.85f)) {
-                                        Text("Opacity ${(controlOpacity * 100).toInt()}%", color = BrivexaMuted, fontSize = 10.sp)
-                                        Slider(
-                                            value = controlOpacity,
-                                            onValueChange = { controlOpacity = it },
-                                            valueRange = 0.2f..1.0f,
-                                            modifier = Modifier.height(26.dp),
-                                        )
-                                    }
-                                    SmallEditChip("Bind", BrivexaElevated) {
-                                        pushUndoSnapshot()
-                                        val idx = ALL_BINDINGS.indexOf(sel.binding)
-                                        val next = ALL_BINDINGS[(idx + 1) % ALL_BINDINGS.size]
-                                        editingDraft = editingDraft?.let { d ->
-                                            d.copy(widgets = d.widgets.map { if (it.id == sel.id) it.copy(binding = next) else it })
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                sel.label,
+                                                color = BrivexaText,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                sel.binding,
+                                                color = BrivexaCyan,
+                                                fontSize = 10.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        SmallEditChip("Bind", BrivexaElevated) {
+                                            pushUndoSnapshot()
+                                            val idx = ALL_BINDINGS.indexOf(sel.binding)
+                                            val next = ALL_BINDINGS[(idx + 1) % ALL_BINDINGS.size]
+                                            editingDraft = editingDraft?.let { d ->
+                                                d.copy(widgets = d.widgets.map { if (it.id == sel.id) it.copy(binding = next) else it })
+                                            }
+                                        }
+                                        SmallEditChip("Del", Color(0xFFB91C1C)) {
+                                            pushUndoSnapshot()
+                                            editingDraft = editingDraft?.let { d ->
+                                                d.copy(widgets = d.widgets.filterNot { it.id == sel.id })
+                                            }
+                                            selectedWidgetId = editingDraft?.widgets?.firstOrNull()?.id
                                         }
                                     }
-                                    SmallEditChip("Del", Color(0xFFB91C1C)) {
-                                        pushUndoSnapshot()
-                                        editingDraft = editingDraft?.let { d ->
-                                            d.copy(widgets = d.widgets.filterNot { it.id == sel.id })
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Size ${(sel.size * 100).toInt()}%", color = BrivexaMuted, fontSize = 10.sp)
+                                            Slider(
+                                                value = sel.size,
+                                                onValueChange = { ns ->
+                                                    editingDraft = editingDraft?.let { d ->
+                                                        d.copy(widgets = d.widgets.map { if (it.id == sel.id) it.copy(size = ns) else it })
+                                                    }
+                                                },
+                                                valueRange = 0.06f..0.40f,
+                                                modifier = Modifier.height(28.dp),
+                                            )
                                         }
-                                        selectedWidgetId = editingDraft?.widgets?.firstOrNull()?.id
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Opacity ${(controlOpacity * 100).toInt()}%", color = BrivexaMuted, fontSize = 10.sp)
+                                            Slider(
+                                                value = controlOpacity,
+                                                onValueChange = { controlOpacity = it },
+                                                valueRange = 0.2f..1.0f,
+                                                modifier = Modifier.height(28.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -893,15 +923,29 @@ fun BrivexaMobileApp(
                                                     horizontalArrangement = Arrangement.SpaceBetween,
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
-                                                    Column {
-                                                        Text(h.serviceName, color = BrivexaText, fontWeight = FontWeight.SemiBold)
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            h.serviceName,
+                                                            color = BrivexaText,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
                                                         Text(
                                                             if (isSelected) "Selected · enter 6-digit code below" else "Tap to select",
                                                             color = if (isSelected) BrivexaCyan else BrivexaMuted,
                                                             fontSize = 11.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
                                                         )
                                                     }
-                                                    Text("${h.hostAddress}:${h.port}", color = BrivexaCyan, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                                    Text(
+                                                        "${h.hostAddress}:${h.port}",
+                                                        color = BrivexaCyan,
+                                                        fontFamily = FontFamily.Monospace,
+                                                        fontSize = 12.sp,
+                                                        maxLines = 1,
+                                                    )
                                                 }
                                             }
                                         }
@@ -920,7 +964,13 @@ fun BrivexaMobileApp(
                                                 },
                                             )
                                             Spacer(Modifier.width(10.dp))
-                                            Text("USB ADB Reverse Mode (127.0.0.1)", color = BrivexaText, fontSize = 14.sp)
+                                            Text(
+                                                "USB ADB Reverse Mode (127.0.0.1)",
+                                                color = BrivexaText,
+                                                fontSize = 14.sp,
+                                                lineHeight = 19.sp,
+                                                modifier = Modifier.weight(1f),
+                                            )
                                         }
                                         OutlinedTextField(
                                             value = hostAddress,
@@ -1073,7 +1123,12 @@ fun BrivexaMobileApp(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Switch(checked = gyroEnabled, onCheckedChange = { gyroEnabled = it })
                                             Spacer(Modifier.width(10.dp))
-                                            Text("Gyroscope Enabled", color = BrivexaText)
+                                            Text(
+                                                "Gyroscope Enabled",
+                                                color = BrivexaText,
+                                                lineHeight = 19.sp,
+                                                modifier = Modifier.weight(1f),
+                                            )
                                         }
                                         Text("Gyro Sensitivity: ${"%.2f".format(gyroSensitivity)}x", color = BrivexaMuted, fontSize = 12.sp)
                                         Slider(value = gyroSensitivity, onValueChange = { gyroSensitivity = it }, valueRange = 0.2f..4.0f)
@@ -1181,7 +1236,12 @@ fun BrivexaMobileApp(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Switch(checked = hapticClickEnabled, onCheckedChange = { hapticClickEnabled = it })
                                             Spacer(Modifier.width(10.dp))
-                                            Text("Haptic Feedback on Button Click", color = BrivexaText)
+                                            Text(
+                                                "Haptic Feedback on Button Click",
+                                                color = BrivexaText,
+                                                lineHeight = 19.sp,
+                                                modifier = Modifier.weight(1f),
+                                            )
                                         }
                                         Text("Haptic Intensity: ${(hapticIntensity * 100).toInt()}%", color = BrivexaMuted, fontSize = 12.sp)
                                         Slider(value = hapticIntensity, onValueChange = { hapticIntensity = it }, valueRange = 0.1f..1.0f)
@@ -1208,7 +1268,12 @@ fun BrivexaMobileApp(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Switch(checked = gyroEnabled, onCheckedChange = { gyroEnabled = it })
                                             Spacer(Modifier.width(10.dp))
-                                            Text("Enable Gyroscope Streaming", color = BrivexaText)
+                                            Text(
+                                                "Enable Gyroscope Streaming",
+                                                color = BrivexaText,
+                                                lineHeight = 19.sp,
+                                                modifier = Modifier.weight(1f),
+                                            )
                                         }
                                         Text("Gyro Activation Mode", color = BrivexaMuted, fontSize = 12.sp)
                                         FlowRow(
@@ -1231,12 +1296,22 @@ fun BrivexaMobileApp(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Switch(checked = invertGyroXAxis, onCheckedChange = { invertGyroXAxis = it })
                                             Spacer(Modifier.width(10.dp))
-                                            Text("Invert X-Axis (Gyroscope)", color = BrivexaText)
+                                            Text(
+                                                "Invert X-Axis (Gyroscope)",
+                                                color = BrivexaText,
+                                                lineHeight = 19.sp,
+                                                modifier = Modifier.weight(1f),
+                                            )
                                         }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Switch(checked = invertGyroYAxis, onCheckedChange = { invertGyroYAxis = it })
                                             Spacer(Modifier.width(10.dp))
-                                            Text("Invert Y-Axis (Gyroscope)", color = BrivexaText)
+                                            Text(
+                                                "Invert Y-Axis (Gyroscope)",
+                                                color = BrivexaText,
+                                                lineHeight = 19.sp,
+                                                modifier = Modifier.weight(1f),
+                                            )
                                         }
                                     }
 
@@ -1509,16 +1584,40 @@ private fun TopHeaderBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 IconButton(onClick = onMenuClick) {
                     Icon(Icons.Default.Menu, contentDescription = "Open Menu", tint = BrivexaText)
                 }
-                Column {
-                    Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = BrivexaText)
-                    Text(subtitle, fontSize = 11.5.sp, color = BrivexaMuted)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        color = BrivexaText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        subtitle,
+                        fontSize = 11.5.sp,
+                        color = BrivexaMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
-            Text(statusText, color = BrivexaCyan, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                statusText,
+                color = BrivexaCyan,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         HorizontalDivider(color = brivexaLine(0.08f))
     }
@@ -1628,7 +1727,14 @@ private fun AddWidgetDialog(
                             }
                             .padding(10.dp),
                     ) {
-                        Text(title, color = BrivexaText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            title,
+                            color = BrivexaText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 18.sp,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
@@ -1704,14 +1810,28 @@ private fun CreateCustomProfileDialog(
                             .padding(8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(l.name, color = BrivexaText, fontSize = 13.sp)
+                        Text(
+                            l.name,
+                            color = BrivexaText,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
                         Text(if (l.orientation == LayoutOrientation.PORTRAIT) "V" else "H", color = BrivexaCyan, fontSize = 11.sp)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = haptics, onCheckedChange = { haptics = it })
                     Spacer(Modifier.width(8.dp))
-                    Text("Button Click Haptics", color = BrivexaText, fontSize = 13.sp)
+                    Text(
+                        "Button Click Haptics",
+                        color = BrivexaText,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         },

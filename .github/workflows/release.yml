@@ -229,7 +229,7 @@ jobs:
           prerelease: false
           files: release-assets/*
           body: |
-            **Brivexa ${{ github.ref_name }}** — first public build.
+            **Brivexa ${{ github.ref_name }}** — local-first virtual gamepad for Android.
 
             Turn Android phones into local-first gamepads, gyro controllers,
             touchpads and keyboard/mouse surfaces for PC games and emulators

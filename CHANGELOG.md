@@ -31,6 +31,21 @@ Trademark and branding cleanup. No input, pairing, or output behaviour changed.
   is independent and not affiliated with Microsoft, Sony, Nintendo, or Sega.
 - Trademark notice in release notes and the compatibility matrix.
 
+### Fixed
+
+- Freeform controller editing now follows the widget's live position while
+  dragging, so preset controls can be rearranged smoothly instead of snapping
+  back toward a stale origin.
+- The edit toolbar and inspector reflow instead of clipping **Save**, **Cancel**,
+  **Del**, **Size**, or **Opacity** on landscape phones.
+- Controller picker cards stack their preview and actions on narrow screens,
+  and category filters wrap onto multiple rows, so names and buttons are no
+  longer squished.
+- Long labels in settings, pairing, and profile dialogs now wrap or ellipsize
+  instead of being cut off.
+- Snap-to-grid is off by default in the editor; use the **Snap** chip when
+  grid-aligned placement is wanted.
+
 ## [0.1.0] - 2026-12-12
 
 First public build.

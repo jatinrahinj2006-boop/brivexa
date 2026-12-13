@@ -105,6 +105,7 @@ fun ControllerSurface(
             val topLeftY = (centerPxY - hPx / 2f).roundToInt()
 
             val isSelected = editMode && selectedWidgetId == widget.id
+            val currentWidget by rememberUpdatedState(widget)
 
             Box(
                 modifier = Modifier
@@ -114,21 +115,29 @@ fun ControllerSurface(
                     .then(
                         if (editMode) {
                             Modifier
-                                .pointerInput(widget.id, boxW, boxH, snapToGrid) {
-                                    detectTapGestures { onSelectWidget(widget.id) }
+                                .pointerInput(widget.id) {
+                                    detectTapGestures { onSelectWidget(currentWidget.id) }
                                 }
                                 .pointerInput(widget.id, boxW, boxH, snapToGrid) {
+                                    var dragX = 0f
+                                    var dragY = 0f
                                     detectDragGestures(
-                                        onDragStart = { onSelectWidget(widget.id) },
+                                        onDragStart = {
+                                            onSelectWidget(currentWidget.id)
+                                            dragX = currentWidget.x
+                                            dragY = currentWidget.y
+                                        },
                                         onDrag = { change, dragAmount ->
                                             change.consume()
-                                            var nx = ((widget.x * boxW) + dragAmount.x) / boxW
-                                            var ny = ((widget.y * boxH) + dragAmount.y) / boxH
+                                            dragX = (dragX + dragAmount.x / boxW).coerceIn(0.05f, 0.95f)
+                                            dragY = (dragY + dragAmount.y / boxH).coerceIn(0.05f, 0.95f)
+                                            var nx = dragX
+                                            var ny = dragY
                                             if (snapToGrid) {
                                                 nx = (nx * 24f).roundToInt() / 24f
                                                 ny = (ny * 16f).roundToInt() / 16f
                                             }
-                                            onMoveWidget(widget.id, nx.coerceIn(0.05f, 0.95f), ny.coerceIn(0.05f, 0.95f))
+                                            onMoveWidget(currentWidget.id, nx, ny)
                                         },
                                     )
                                 }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +20,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jatinrahinj.brivexa.layouts.ControllerLayoutConfig
@@ -62,9 +64,10 @@ fun ControllerPickerView(
         ) {
             Text("Choose or Build Your Controller", color = BrivexaText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(
-                "Each preset uses its authentic vertical or horizontal orientation. Equip one or customize your own.",
+                "Each preset keeps its intended vertical or horizontal orientation. Equip one or customize your own.",
                 color = BrivexaMuted,
                 fontSize = 12.sp,
+                lineHeight = 17.sp,
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -80,9 +83,10 @@ fun ControllerPickerView(
         }
 
         // Category Pills
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             categories.forEach { cat ->
                 val active = selectedCategory == cat
@@ -101,77 +105,169 @@ fun ControllerPickerView(
 
         // Controller Cards with Live Miniature Preview
         filtered.forEach { layout ->
-            val isEquipped = equippedId == layout.id
-            Row(
-                modifier = Modifier
+            PresetCard(
+                layout = layout,
+                isEquipped = equippedId == layout.id,
+                onEquip = { onEquip(layout) },
+                onEdit = { onEdit(layout) },
+                onDelete = if (layout.isCustom) ({ onDeleteCustom(layout) }) else null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PresetCard(
+    layout: ControllerLayoutConfig,
+    isEquipped: Boolean,
+    onEquip: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    val compact = LocalConfiguration.current.screenWidthDp < 600
+    val shape = RoundedCornerShape(14.dp)
+    val cardModifier = Modifier
+        .fillMaxWidth()
+        .clip(shape)
+        .background(BrivexaSurface)
+        .border(1.5.dp, if (isEquipped) BrivexaCrimson else brivexaLine(0.08f), shape)
+        .padding(14.dp)
+
+    if (compact) {
+        Column(cardModifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PresetTitle(layout = layout, isEquipped = isEquipped)
+            val isPortrait = layout.orientation == LayoutOrientation.PORTRAIT
+            ControllerMiniPreview(
+                layout = layout,
+                boxModifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BrivexaSurface)
-                    .border(
-                        1.5.dp,
-                        if (isEquipped) BrivexaCrimson else brivexaLine(0.08f),
-                        RoundedCornerShape(14.dp),
-                    )
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .height(if (isPortrait) 188.dp else 118.dp),
+                canvasWidth = if (isPortrait) 120.dp else 236.dp,
+                canvasHeight = if (isPortrait) 180.dp else 108.dp,
+            )
+            PresetDetails(layout = layout)
+            PresetActions(
+                isEquipped = isEquipped,
+                onEquip = onEquip,
+                onEdit = onEdit,
+                onDelete = onDelete,
+            )
+        }
+    } else {
+        Row(
+            modifier = cardModifier,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ControllerMiniPreview(layout = layout)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                ControllerMiniPreview(layout = layout)
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(layout.name, color = BrivexaText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    }
-                    Text(
-                        "${if (layout.orientation == LayoutOrientation.PORTRAIT) "Vertical" else "Horizontal"} · ${layout.category} · ${layout.widgets.size} controls",
-                        color = BrivexaCyan,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(layout.subtitle, color = BrivexaMuted, fontSize = 11.5.sp, lineHeight = 15.sp)
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(top = 4.dp),
-                    ) {
-                        Button(onClick = { onEquip(layout) }) {
-                            Text(if (isEquipped) "Open" else "Equip")
-                        }
-                        OutlinedButton(onClick = { onEdit(layout) }) {
-                            Text("Edit")
-                        }
-                        if (layout.isCustom) {
-                            OutlinedButton(onClick = { onDeleteCustom(layout) }) {
-                                Text("Del")
-                            }
-                        }
-                    }
-                }
+                PresetTitle(layout = layout, isEquipped = isEquipped)
+                PresetDetails(layout = layout)
+                PresetActions(
+                    isEquipped = isEquipped,
+                    onEquip = onEquip,
+                    onEdit = onEdit,
+                    onDelete = onDelete,
+                )
             }
         }
     }
 }
 
 @Composable
-fun ControllerMiniPreview(layout: ControllerLayoutConfig) {
-    val isPortrait = layout.orientation == LayoutOrientation.PORTRAIT
-    val boxW = if (isPortrait) 68.dp else 124.dp
-    val boxH = if (isPortrait) 118.dp else 74.dp
+private fun PresetTitle(layout: ControllerLayoutConfig, isEquipped: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            layout.name,
+            modifier = Modifier.weight(1f),
+            color = BrivexaText,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            lineHeight = 19.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (isEquipped) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(BrivexaCrimson.copy(alpha = 0.18f))
+                    .border(1.dp, BrivexaCrimson.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text("Equipped", color = BrivexaCrimson, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
 
+@Composable
+private fun PresetDetails(layout: ControllerLayoutConfig) {
+    Text(
+        "${if (layout.orientation == LayoutOrientation.PORTRAIT) "Vertical" else "Horizontal"} · " +
+            "${layout.category} · ${layout.widgets.size} controls",
+        color = BrivexaCyan,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = 15.sp,
+    )
+    Text(
+        layout.subtitle,
+        color = BrivexaMuted,
+        fontSize = 11.5.sp,
+        lineHeight = 16.sp,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PresetActions(
+    isEquipped: Boolean,
+    onEquip: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Button(onClick = onEquip) {
+            Text(if (isEquipped) "Open" else "Equip")
+        }
+        OutlinedButton(onClick = onEdit) {
+            Text("Edit")
+        }
+        if (onDelete != null) {
+            OutlinedButton(onClick = onDelete) {
+                Text("Delete")
+            }
+        }
+    }
+}
+
+@Composable
+fun ControllerMiniPreview(
+    layout: ControllerLayoutConfig,
+    boxModifier: Modifier = Modifier.width(128.dp).height(122.dp),
+    canvasWidth: Dp = if (layout.orientation == LayoutOrientation.PORTRAIT) 68.dp else 124.dp,
+    canvasHeight: Dp = if (layout.orientation == LayoutOrientation.PORTRAIT) 118.dp else 74.dp,
+) {
     Box(
-        modifier = Modifier
-            .width(128.dp)
-            .height(122.dp),
+        modifier = boxModifier,
         contentAlignment = Alignment.Center,
     ) {
         Canvas(
             modifier = Modifier
-                .width(boxW)
-                .height(boxH)
+                .width(canvasWidth)
+                .height(canvasHeight)
                 .clip(RoundedCornerShape(10.dp))
                 .background(BrivexaBg)
                 .border(1.dp, brivexaLine(0.16f), RoundedCornerShape(10.dp)),
