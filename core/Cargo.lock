@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "brivexa-agent"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "brivexa-input",
  "brivexa-outputs",
@@ -136,14 +136,14 @@ dependencies = [
 
 [[package]]
 name = "brivexa-input"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "brivexa-protocol",
 ]
 
 [[package]]
 name = "brivexa-outputs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "brivexa-input",
  "brivexa-protocol",
@@ -157,7 +157,7 @@ dependencies = [
 
 [[package]]
 name = "brivexa-protocol"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bitflags 2.13.2",
  "chacha20poly1305",

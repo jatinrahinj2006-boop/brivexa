@@ -1,8 +1,8 @@
 name: Release
 
 # Cut a release by pushing a version tag, e.g.:
-#   git tag -a v0.1.0 -m "Brivexa v0.1.0"
-#   git push origin v0.1.0
+#   git tag -a v0.1.1 -m "Brivexa v0.1.1"
+#   git push origin v0.1.1
 #
 # Builds Linux (.deb + .AppImage), Windows (NSIS installer) and Android (APK),
 # generates SHA-256 checksums, and creates a DRAFT GitHub Release. Review the
@@ -266,3 +266,10 @@ jobs:
             Cemuhook/DSU is a **motion-only** protocol in Yuzu/Eden/Ryujinx;
             buttons and sticks come from the virtual gamepad. See the
             compatibility matrix and Driver Center in the app.
+
+            ### Trademarks
+            Brivexa is independent and not affiliated with, endorsed by, or
+            sponsored by Microsoft, Sony, Nintendo, or Sega. Console and product
+            names are trademarks of their respective owners and are used only to
+            describe compatibility or layout styles. See `TRADEMARKS.md` in the
+            repository.

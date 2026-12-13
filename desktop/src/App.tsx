@@ -958,24 +958,29 @@ export default function App() {
                 <tbody>
                   <tr>
                     <td><strong>Default Gamepad</strong></td>
-                    <td className="mono">xbox_series</td>
+                    <td className="mono">Xbox-style (Modern)</td>
                     <td className="mono">Linux uinput / XInput</td>
                     <td className="mono">Off</td>
                   </tr>
                   <tr>
-                    <td><strong>Yuzu / Switch Pro</strong></td>
-                    <td className="mono">switch_pro</td>
+                    <td><strong>Yuzu / Nintendo-style</strong></td>
+                    <td className="mono">Nintendo-style (Modern)</td>
                     <td className="mono">uinput + DSU 26760</td>
                     <td className="mono">DSU Passthrough</td>
                   </tr>
                   <tr>
-                    <td><strong>Cemu Wii U GamePad</strong></td>
-                    <td className="mono">wiiu_gamepad</td>
+                    <td><strong>Cemu / Tablet-style</strong></td>
+                    <td className="mono">Wii U-style (Tablet)</td>
                     <td className="mono">uinput + DSU Touch</td>
                     <td className="mono">DSU Passthrough</td>
                   </tr>
                 </tbody>
               </table>
+              <p className="panel-sub" style={{ marginTop: 0 }}>
+                Brivexa is independent and not affiliated with Microsoft, Sony, Nintendo, or Sega.
+                Console and product names are trademarks of their respective owners and are used
+                only to describe compatibility or layout styles.
+              </p>
             </div>
           )}
 
@@ -1045,6 +1050,10 @@ export default function App() {
                 Cemuhook/DSU is a motion protocol only. Buttons and sticks come from the virtual
                 gamepad; Snap-confined emulators also need the <span className="mono">joystick</span>{" "}
                 interface before <span className="mono">/dev/input</span> is visible.
+              </p>
+              <p className="panel-sub" style={{ marginTop: 4 }}>
+                Emulator and console names are trademarks of their respective owners and are used
+                only to describe compatibility. Brivexa is not affiliated with or endorsed by them.
               </p>
             </div>
           )}
@@ -1328,6 +1337,11 @@ export default function App() {
                 <span className="kv-label">Yuzu / Cemu</span>
                 <span className="mono">Enable Cemuhook DSU at 127.0.0.1:26760</span>
               </div>
+              <p className="panel-sub" style={{ marginTop: 4 }}>
+                Brivexa is independent and not affiliated with Microsoft, Sony, Nintendo, or Sega.
+                Console and product names are trademarks of their respective owners and are used
+                only to describe compatibility or layout styles.
+              </p>
             </div>
           )}
         </div>

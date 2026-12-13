@@ -40,3 +40,6 @@ brivexa/
 
 ## License
 Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attributions and dependency notes.
+
+## Trademarks
+Brivexa is an independent project and is **not affiliated with, endorsed by, or sponsored by** Microsoft, Sony, Nintendo, or Sega. Console and product names are trademarks of their respective owners and are used only to describe compatibility or layout styles. See [TRADEMARKS.md](TRADEMARKS.md).

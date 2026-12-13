@@ -22,3 +22,10 @@ This matrix follows the Brivexa Master Specification: features are listed with t
 | Dolphin | Standard XInput / `uinput` | Supported via Cemuhook DSU | Supported |
 | RPCS3 | Standard XInput / `uinput` | Supported via DSU / DualShock 3/4 | Supported |
 | PCSX2 / RetroArch | Standard XInput / `uinput` | N/A (Standard Gamepad + Hotkeys) | Supported |
+
+## Trademarks
+
+Brivexa is independent and is not affiliated with, endorsed by, or sponsored by
+Microsoft, Sony, Nintendo, or Sega. Emulator, console, and product names are
+trademarks of their respective owners and are used only to describe
+compatibility. See [`TRADEMARKS.md`](../TRADEMARKS.md).

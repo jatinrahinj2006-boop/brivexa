@@ -40,7 +40,7 @@ fun ControllerPickerView(
     onDeleteCustom: (ControllerLayoutConfig) -> Unit,
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
-    val categories = listOf("All", "Nintendo", "PlayStation", "Xbox", "Retro / Handheld", "Custom")
+    val categories = listOf("All", "Xbox-style", "PlayStation-style", "Nintendo-style", "Retro / Handheld", "Desktop / Utility", "Custom")
     val filtered = if (selectedCategory == "All") layouts else layouts.filter { it.category == selectedCategory }
 
     Column(
@@ -196,14 +196,14 @@ fun ControllerMiniPreview(layout: ControllerLayoutConfig) {
                         drawCircle(BrivexaCyan, radius = r * 0.28f, center = Offset(cx, cy))
                     }
                     WidgetKind.DPAD -> {
-                        if (widget.shape == WidgetShape.DPAD_JOYCON_4BTN) {
+                        if (widget.shape == WidgetShape.DPAD_SPLIT_4BTN) {
                             val d = r * 0.34f
                             val o = r * 0.58f
                             drawCircle(brivexaLine(0.7f), d, Offset(cx, cy - o))
                             drawCircle(brivexaLine(0.7f), d, Offset(cx, cy + o))
                             drawCircle(brivexaLine(0.7f), d, Offset(cx - o, cy))
                             drawCircle(brivexaLine(0.7f), d, Offset(cx + o, cy))
-                        } else if (widget.shape == WidgetShape.DPAD_XBOX_DISH) {
+                        } else if (widget.shape == WidgetShape.DPAD_DISH_8WAY) {
                             drawCircle(brivexaLine(0.22f), r, Offset(cx, cy))
                             val arm = r * 0.55f
                             drawRect(brivexaLine(0.75f), Offset(cx - arm / 2, cy - r * 0.8f), Size(arm, r * 1.6f))

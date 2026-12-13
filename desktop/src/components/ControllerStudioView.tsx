@@ -34,7 +34,7 @@ const PRESETS: Record<string, { name: string; widgets: StudioWidget[] }> = {
     ],
   },
   wiiu_yuzu: {
-    name: "Handheld Touchpad (Wii U / Switch)",
+    name: "Handheld Touchpad (Tablet-style)",
     widgets: [
       { id: "ls", label: "LS", kind: "analog_stick", x: 14, y: 60, w: 16, h: 28, shape: "circle", binding: "left_stick", page: 0 },
       { id: "touch", label: "EMULATOR TOUCHPAD", kind: "touchpad", x: 50, y: 55, w: 38, h: 52, shape: "rounded_rect", binding: "dsu_touch", page: 0 },
@@ -154,7 +154,7 @@ export default function ControllerStudioView() {
             aria-label="Layout preset"
           >
             <option value="standard">Preset: Standard Dual-Stick</option>
-            <option value="wiiu_yuzu">Preset: Handheld Touchpad (Wii U / Switch)</option>
+            <option value="wiiu_yuzu">Preset: Handheld Touchpad (Tablet-style)</option>
           </select>
           <div className="segmented">
             <button

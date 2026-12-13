@@ -14,10 +14,10 @@ data class GameProfilePreset(
 )
 
 val DEFAULT_PROFILE_PRESETS = listOf(
-    GameProfilePreset("xbox_default", "Xbox Series Gamepad", "xbox_series", gyroActivationHold = true, hapticClickEnabled = true),
-    GameProfilePreset("ps5_default", "PS5 DualSense", "ps5_dualsense", gyroActivationHold = true, hapticClickEnabled = true),
-    GameProfilePreset("yuzu_switch_pro", "Yuzu Switch Pro + Gyro", "switch_pro", gyroActivationHold = false, hapticClickEnabled = true),
-    GameProfilePreset("wiiu_touch", "Wii U GamePad Touch", "wiiu_gamepad", gyroActivationHold = true, hapticClickEnabled = true),
+    GameProfilePreset("xbox_default", "Xbox-style Gamepad", "xbox_series", gyroActivationHold = true, hapticClickEnabled = true),
+    GameProfilePreset("ps5_default", "PlayStation-style Gamepad", "ps5_dualsense", gyroActivationHold = true, hapticClickEnabled = true),
+    GameProfilePreset("yuzu_switch_pro", "Nintendo-style + Gyro", "switch_pro", gyroActivationHold = false, hapticClickEnabled = true),
+    GameProfilePreset("wiiu_touch", "Tablet Touch Profile", "wiiu_gamepad", gyroActivationHold = true, hapticClickEnabled = true),
 )
 
 object CustomProfileStore {

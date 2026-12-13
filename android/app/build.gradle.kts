@@ -27,8 +27,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Overridable from CI so a tag can set the version without editing code.
-        versionCode = (System.getenv("BRIVEXA_VERSION_CODE") ?: "1").toInt()
-        versionName = System.getenv("BRIVEXA_VERSION_NAME") ?: "0.1.0"
+        versionCode = (System.getenv("BRIVEXA_VERSION_CODE") ?: "3").toInt()
+        versionName = System.getenv("BRIVEXA_VERSION_NAME") ?: "0.1.1"
     }
 
     signingConfigs {

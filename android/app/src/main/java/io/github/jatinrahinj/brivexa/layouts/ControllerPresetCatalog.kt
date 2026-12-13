@@ -21,14 +21,15 @@ enum class WidgetShape {
     CIRCLE,
     SQUARE_ROUNDED,
     PILL_SLIM,
+    // Legacy names kept so layouts saved by earlier versions still parse.
     KIDNEY_X,
     KIDNEY_Y,
     BUMPER_ARC,
     TRIGGER_PADDLE,
     DPAD_CROSS,
-    DPAD_SONY_SPLIT,
-    DPAD_XBOX_DISH,
-    DPAD_JOYCON_4BTN,
+    DPAD_SPLIT_4ARM,
+    DPAD_DISH_8WAY,
+    DPAD_SPLIT_4BTN,
     STICK_CONCAVE,
     STICK_OCTAGONAL,
     TOUCHPAD_BEVELED,
@@ -58,6 +59,19 @@ data class ControllerLayoutConfig(
     val widgets: List<PlacedWidget>,
     val isCustom: Boolean = false,
 )
+
+/**
+ * Legacy custom layouts may contain console-style face-button glyphs. They are
+ * normalised to neutral direction labels so imported/shared layouts never
+ * reproduce third-party symbol sets.
+ */
+private fun neutralFaceLabel(label: String): String = when (label) {
+    "△" -> "N"
+    "□" -> "W"
+    "○" -> "E"
+    "✕", "✖", "×" -> "S"
+    else -> label
+}
 
 object ControllerPresetCatalog {
 
@@ -145,12 +159,12 @@ object ControllerPresetCatalog {
     ) = PlacedWidget(id, WidgetKind.GYRO_WIDGET, label, x, y, size, 1.9f, binding, 0xFF22D3EE, null, WidgetShape.PILL_SLIM)
 
     val presets: List<ControllerLayoutConfig> = listOf(
-        // 1. Xbox Series X|S (Hybrid 8-way Dish D-pad, Asymmetric Sticks, Center View/Xbox/Share/Menu)
+        // 1. Xbox-style modern layout (hybrid 8-way dish D-pad, asymmetric sticks, Home/View/Menu/Share)
         ControllerLayoutConfig(
             id = "xbox_series",
-            name = "Xbox Series X|S",
-            category = "Xbox",
-            subtitle = "Hybrid dish D-pad, asymmetric sticks, View/Xbox/Share/Menu & A/B/X/Y",
+            name = "Xbox-style (Modern)",
+            category = "Xbox-style",
+            subtitle = "Hybrid dish D-pad, asymmetric sticks, Home/View/Menu/Share & A/B/X/Y",
             orientation = LayoutOrientation.LANDSCAPE,
             widgets = listOf(
                 trigger("lt", "LT", 0.12f, 0.12f, "lt"),
@@ -158,52 +172,52 @@ object ControllerPresetCatalog {
                 bumper("rb", "RB", 0.73f, 0.12f, "rb"),
                 trigger("rt", "RT", 0.88f, 0.12f, "rt"),
                 stick("ls", "LS", 0.16f, 0.43f, "left_stick", size = 0.20f),
-                dpad("dpad", 0.28f, 0.73f, size = 0.17f, shape = WidgetShape.DPAD_XBOX_DISH),
-                sys("xbox", "XBOX", 0.50f, 0.23f, "system", size = 0.085f, color = 0xFF22C55E),
+                dpad("dpad", 0.28f, 0.73f, size = 0.17f, shape = WidgetShape.DPAD_DISH_8WAY),
+                sys("home", "HOME", 0.50f, 0.23f, "system", size = 0.085f, color = 0xFF22C55E),
                 sys("view", "VIEW", 0.41f, 0.37f, "select", size = 0.062f),
                 sys("menu", "MENU", 0.59f, 0.37f, "start", size = 0.062f),
                 sys("share", "SHARE", 0.50f, 0.49f, "capture", size = 0.075f, shape = WidgetShape.PILL_SLIM, aspect = 1.7f),
-                face("y", "Y", 0.84f, 0.33f, "north", 0xFFFBBF24, size = 0.095f),
-                face("x", "X", 0.765f, 0.47f, "west", 0xFF3B82F6, size = 0.095f),
-                face("b", "B", 0.915f, 0.47f, "east", 0xFFEF4444, size = 0.095f),
-                face("a", "A", 0.84f, 0.61f, "south", 0xFF22C55E, size = 0.095f),
+                face("y", "Y", 0.84f, 0.33f, "north", 0xFFE2E8F0, size = 0.095f),
+                face("x", "X", 0.765f, 0.47f, "west", 0xFFE2E8F0, size = 0.095f),
+                face("b", "B", 0.915f, 0.47f, "east", 0xFFE2E8F0, size = 0.095f),
+                face("a", "A", 0.84f, 0.61f, "south", 0xFFE2E8F0, size = 0.095f),
                 stick("rs", "RS", 0.70f, 0.74f, "right_stick", size = 0.20f),
             ),
         ),
 
-        // 2. PS5 DualSense (Split Sony D-pad, Large Beveled Touchpad, Symmetric Sticks, Vector △○✕□)
+        // 2. PlayStation-style modern layout (split D-pad, wide touchpad, symmetric sticks, N/W/E/S)
         ControllerLayoutConfig(
             id = "ps5_dualsense",
-            name = "PS5 DualSense",
-            category = "PlayStation",
-            subtitle = "Split 4-arm D-pad, wide Touchpad, symmetric sticks & △ ○ ✕ □",
+            name = "PlayStation-style (Modern)",
+            category = "PlayStation-style",
+            subtitle = "Split 4-arm D-pad, wide touchpad, symmetric sticks & N/W/E/S face buttons",
             orientation = LayoutOrientation.LANDSCAPE,
             widgets = listOf(
                 trigger("l2", "L2", 0.12f, 0.12f, "lt"),
                 bumper("l1", "L1", 0.27f, 0.12f, "lb"),
                 bumper("r1", "R1", 0.73f, 0.12f, "rb"),
                 trigger("r2", "R2", 0.88f, 0.12f, "rt"),
-                dpad("dpad", 0.16f, 0.43f, size = 0.18f, shape = WidgetShape.DPAD_SONY_SPLIT),
+                dpad("dpad", 0.16f, 0.43f, size = 0.18f, shape = WidgetShape.DPAD_SPLIT_4ARM),
                 sys("create", "CREATE", 0.30f, 0.26f, "select", size = 0.065f, shape = WidgetShape.PILL_SLIM, aspect = 1.6f),
                 touch("touchpad", "TOUCHPAD", 0.50f, 0.34f, size = 0.32f, aspect = 1.85f),
-                sys("ps", "PS", 0.50f, 0.62f, "system", size = 0.078f, color = 0xFF60A5FA),
+                sys("home", "HOME", 0.50f, 0.62f, "system", size = 0.078f, color = 0xFF60A5FA),
                 gyro("gyro", "GYRO", 0.50f, 0.82f),
                 sys("options", "OPT", 0.70f, 0.26f, "start", size = 0.065f, shape = WidgetShape.PILL_SLIM, aspect = 1.6f),
                 stick("l3", "L3", 0.33f, 0.72f, "left_stick", size = 0.20f, color = 0xFF60A5FA),
                 stick("r3", "R3", 0.67f, 0.72f, "right_stick", size = 0.20f, color = 0xFF60A5FA),
-                face("tri", "△", 0.84f, 0.31f, "north", 0xFF34D399, size = 0.095f, psSymbol = "triangle"),
-                face("sq", "□", 0.765f, 0.45f, "west", 0xFFF472B6, size = 0.095f, psSymbol = "square"),
-                face("cir", "○", 0.915f, 0.45f, "east", 0xFFF87171, size = 0.095f, psSymbol = "circle"),
-                face("crs", "✕", 0.84f, 0.59f, "south", 0xFF60A5FA, size = 0.095f, psSymbol = "cross"),
+                face("n", "N", 0.84f, 0.31f, "north", 0xFFE2E8F0, size = 0.095f),
+                face("w", "W", 0.765f, 0.45f, "west", 0xFFE2E8F0, size = 0.095f),
+                face("e", "E", 0.915f, 0.45f, "east", 0xFFE2E8F0, size = 0.095f),
+                face("s", "S", 0.84f, 0.59f, "south", 0xFFE2E8F0, size = 0.095f),
             ),
         ),
 
-        // 3. Nintendo Switch Pro (Connected Cross D-pad, −/+/Square Capture/Circle Home)
+        // 3. Nintendo-style modern layout (connected cross D-pad, −/+, Capture, Home)
         ControllerLayoutConfig(
             id = "switch_pro",
-            name = "Nintendo Switch Pro",
-            category = "Nintendo",
-            subtitle = "Connected D-pad, −/+, square Capture, circle Home & Gyro Hold",
+            name = "Nintendo-style (Modern)",
+            category = "Nintendo-style",
+            subtitle = "Connected D-pad, −/+, square Capture, circular Home & gyro hold",
             orientation = LayoutOrientation.LANDSCAPE,
             widgets = listOf(
                 trigger("zl", "ZL", 0.12f, 0.12f, "lt"),
@@ -225,19 +239,19 @@ object ControllerPresetCatalog {
             ),
         ),
 
-        // 4. Nintendo Joy-Con Left (VERTICAL: 4 separate directional circles, square Capture, −)
+        // 4. Joy-Con-style left half, vertical (4 separate directional circles, square Capture, −)
         ControllerLayoutConfig(
             id = "joycon_left_v",
-            name = "Joy-Con (Left · Vertical)",
-            category = "Nintendo",
-            subtitle = "Vertical Left Joy-Con: L/ZL, −, Stick, 4-button D-pad & square Capture",
+            name = "Joy-Con-style Left (Vertical)",
+            category = "Nintendo-style",
+            subtitle = "Vertical left half: L/ZL, −, stick, 4-button D-pad & square Capture",
             orientation = LayoutOrientation.PORTRAIT,
             widgets = listOf(
                 trigger("zl", "ZL", 0.28f, 0.08f, "lt", size = 0.22f),
                 bumper("l", "L", 0.66f, 0.08f, "lb", size = 0.22f),
                 sys("minus", "−", 0.76f, 0.19f, "select", size = 0.13f, shape = WidgetShape.PILL_SLIM, aspect = 1.6f, color = 0xFF38BDF8),
                 stick("ls", "LS", 0.50f, 0.34f, "left_stick", size = 0.34f, color = 0xFF38BDF8),
-                dpad("dpad", 0.50f, 0.61f, size = 0.34f, shape = WidgetShape.DPAD_JOYCON_4BTN),
+                dpad("dpad", 0.50f, 0.61f, size = 0.34f, shape = WidgetShape.DPAD_SPLIT_4BTN),
                 sys("cap", "CAP", 0.72f, 0.81f, "capture", size = 0.14f, shape = WidgetShape.SQUARE_ROUNDED),
                 gyro("gyro", "GYRO", 0.30f, 0.81f, size = 0.16f),
                 sys("sl", "SL", 0.90f, 0.40f, "lb", size = 0.11f, shape = WidgetShape.PILL_SLIM, aspect = 0.6f),
@@ -245,12 +259,12 @@ object ControllerPresetCatalog {
             ),
         ),
 
-        // 5. Nintendo Joy-Con Right (VERTICAL: +, X/A/B/Y, Stick below, circular Home)
+        // 5. Joy-Con-style right half, vertical (+, X/A/B/Y, stick below, circular Home)
         ControllerLayoutConfig(
             id = "joycon_right_v",
-            name = "Joy-Con (Right · Vertical)",
-            category = "Nintendo",
-            subtitle = "Vertical Right Joy-Con: R/ZR, +, X/A/B/Y, Stick & circular Home",
+            name = "Joy-Con-style Right (Vertical)",
+            category = "Nintendo-style",
+            subtitle = "Vertical right half: R/ZR, +, X/A/B/Y, stick & circular Home",
             orientation = LayoutOrientation.PORTRAIT,
             widgets = listOf(
                 bumper("r", "R", 0.34f, 0.08f, "rb", size = 0.22f),
@@ -268,12 +282,12 @@ object ControllerPresetCatalog {
             ),
         ),
 
-        // 6. Single Joy-Con Sideways (Horizontal)
+        // 6. Single Joy-Con-style, sideways (horizontal)
         ControllerLayoutConfig(
             id = "joycon_sideways",
-            name = "Single Joy-Con (Sideways)",
-            category = "Nintendo",
-            subtitle = "Horizontal single Joy-Con with SL/SR rails, Stick & 4 face buttons",
+            name = "Joy-Con-style (Sideways)",
+            category = "Nintendo-style",
+            subtitle = "Horizontal single split pad with SL/SR rails, stick & four face buttons",
             orientation = LayoutOrientation.LANDSCAPE,
             widgets = listOf(
                 bumper("sl", "SL", 0.20f, 0.13f, "lb"),
@@ -289,12 +303,12 @@ object ControllerPresetCatalog {
             ),
         ),
 
-        // 7. Nintendo GameCube (Exact Hardware Proportions: Octagonal Main Stick, Giant Green A, Small Red B, Kidney X/Y, Yellow C-Stick, Purple Z)
+        // 7. GameCube-style (octagonal main stick, large A, small B, secondary X/Y, C-stick, Z)
         ControllerLayoutConfig(
             id = "gamecube",
-            name = "Nintendo GameCube",
-            category = "Nintendo",
-            subtitle = "Octagonal stick, giant green A, small red B, kidney X/Y, yellow C-Stick & Z",
+            name = "GameCube-style",
+            category = "Nintendo-style",
+            subtitle = "Octagonal stick, large A, small B, secondary X/Y, C-stick & Z",
             orientation = LayoutOrientation.LANDSCAPE,
             widgets = listOf(
                 trigger("l", "L", 0.18f, 0.12f, "lt"),
@@ -303,21 +317,21 @@ object ControllerPresetCatalog {
                 stick("main", "MAIN", 0.16f, 0.43f, "left_stick", size = 0.21f, shape = WidgetShape.STICK_OCTAGONAL),
                 dpad("dpad", 0.28f, 0.73f, size = 0.15f, shape = WidgetShape.DPAD_CROSS),
                 sys("start", "START", 0.50f, 0.43f, "start", size = 0.068f),
-                // Giant green A (~16.75mm) + small red B (~10.44mm = 0.62x A) + curved kidney Y & X!
-                face("a", "A", 0.82f, 0.48f, "south", 0xFF10B981, size = 0.135f),
-                face("b", "B", 0.695f, 0.58f, "east", 0xFFEF4444, size = 0.085f),
-                face("y", "Y", 0.80f, 0.275f, "north", 0xFFCBD5E1, size = 0.11f, shape = WidgetShape.KIDNEY_Y, aspect = 1.65f),
-                face("x", "X", 0.93f, 0.465f, "west", 0xFFCBD5E1, size = 0.072f, shape = WidgetShape.KIDNEY_X, aspect = 0.62f),
-                stick("cstick", "C", 0.68f, 0.75f, "right_stick", size = 0.16f, color = 0xFFFACC15, shape = WidgetShape.STICK_OCTAGONAL),
+                // Large primary A, smaller secondary B, and compact X/Y face buttons.
+                face("a", "A", 0.82f, 0.48f, "south", 0xFFE2E8F0, size = 0.135f),
+                face("b", "B", 0.695f, 0.58f, "east", 0xFFE2E8F0, size = 0.085f),
+                face("y", "Y", 0.80f, 0.275f, "north", 0xFFE2E8F0, size = 0.11f, shape = WidgetShape.CIRCLE, aspect = 1.65f),
+                face("x", "X", 0.93f, 0.465f, "west", 0xFFE2E8F0, size = 0.072f, shape = WidgetShape.CIRCLE, aspect = 0.62f),
+                stick("cstick", "C", 0.68f, 0.75f, "right_stick", size = 0.16f, color = 0xFF94A3B8, shape = WidgetShape.STICK_OCTAGONAL),
             ),
         ),
 
-        // 8. Wii U GamePad (Upper Symmetric Sticks + Large Center Touchpad + −/Home/+)
+        // 8. Wii U-style tablet (upper symmetric sticks, center touchpad, −/Home/+)
         ControllerLayoutConfig(
             id = "wiiu_gamepad",
-            name = "Wii U GamePad",
-            category = "Nintendo",
-            subtitle = "Upper symmetric sticks, center 6.2\" Touchpad, −/Home/+ & Gyro",
+            name = "Wii U-style (Tablet)",
+            category = "Nintendo-style",
+            subtitle = "Upper symmetric sticks, center touchpad, −/Home/+ & gyro",
             orientation = LayoutOrientation.LANDSCAPE,
             widgets = listOf(
                 trigger("zl", "ZL", 0.11f, 0.12f, "lt"),
@@ -326,7 +340,7 @@ object ControllerPresetCatalog {
                 trigger("zr", "ZR", 0.89f, 0.12f, "rt"),
                 stick("ls", "LS", 0.14f, 0.39f, "left_stick", size = 0.175f),
                 dpad("dpad", 0.14f, 0.72f, size = 0.16f, shape = WidgetShape.DPAD_CROSS),
-                touch("touch", "WII U TOUCHPAD", 0.50f, 0.46f, size = 0.34f, aspect = 1.6f),
+                touch("touch", "TOUCHPAD", 0.50f, 0.46f, size = 0.34f, aspect = 1.6f),
                 sys("sel", "−", 0.36f, 0.83f, "select", size = 0.068f),
                 sys("home", "HOME", 0.50f, 0.83f, "system", size = 0.075f),
                 sys("start", "+", 0.64f, 0.83f, "start", size = 0.068f),
@@ -338,12 +352,12 @@ object ControllerPresetCatalog {
             ),
         ),
 
-        // 9. Wii Remote (VERTICAL)
+        // 9. Wii-style remote (vertical)
         ControllerLayoutConfig(
             id = "wii_remote_v",
-            name = "Wii Remote (Vertical)",
-            category = "Nintendo",
-            subtitle = "Vertical Wiimote: Cross D-pad, big A, B Trigger, −/Home/+, 1 & 2",
+            name = "Wii-style Remote (Vertical)",
+            category = "Nintendo-style",
+            subtitle = "Vertical remote: cross D-pad, large A, B trigger, −/Home/+, 1 & 2",
             orientation = LayoutOrientation.PORTRAIT,
             widgets = listOf(
                 gyro("ir", "GYRO POINTER", 0.50f, 0.09f, size = 0.30f),
@@ -358,17 +372,17 @@ object ControllerPresetCatalog {
             ),
         ),
 
-        // 10. Nintendo 3DS / DS (VERTICAL Clamshell)
+        // 10. Dual-screen handheld-style (vertical clamshell)
         ControllerLayoutConfig(
             id = "nintendo_3ds_v",
-            name = "Nintendo 3DS / DS (Vertical)",
+            name = "Dual-Screen Handheld-style (Vertical)",
             category = "Retro / Handheld",
-            subtitle = "Vertical handheld: Lower Touchpad, Circle Pad, D-pad & A/B/X/Y",
+            subtitle = "Vertical handheld: lower touchpad, circle pad, D-pad & A/B/X/Y",
             orientation = LayoutOrientation.PORTRAIT,
             widgets = listOf(
                 bumper("l", "L", 0.18f, 0.07f, "lb", size = 0.20f),
                 bumper("r", "R", 0.82f, 0.07f, "rb", size = 0.20f),
-                touch("touch", "3DS / DS TOUCH", 0.50f, 0.30f, size = 0.72f, aspect = 1.4f),
+                touch("touch", "TOUCHPAD", 0.50f, 0.30f, size = 0.72f, aspect = 1.4f),
                 stick("cpad", "CIRCLE", 0.22f, 0.58f, "left_stick", size = 0.26f),
                 dpad("dpad", 0.22f, 0.77f, size = 0.24f, shape = WidgetShape.DPAD_CROSS),
                 face("x", "X", 0.78f, 0.55f, "north", 0xFFE2E8F0, size = 0.13f),
@@ -381,12 +395,12 @@ object ControllerPresetCatalog {
             ),
         ),
 
-        // 11. Game Boy / GBA (VERTICAL)
+        // 11. Pocket handheld-style (vertical)
         ControllerLayoutConfig(
             id = "gameboy_v",
-            name = "Game Boy / GBA (Vertical)",
+            name = "Pocket Handheld-style (Vertical)",
             category = "Retro / Handheld",
-            subtitle = "Vertical pocket layout: Cross D-pad, angled B/A, Select/Start & L/R",
+            subtitle = "Vertical pocket layout: cross D-pad, angled B/A, Select/Start & L/R",
             orientation = LayoutOrientation.PORTRAIT,
             widgets = listOf(
                 bumper("l", "L", 0.18f, 0.11f, "lb", size = 0.20f),
@@ -399,38 +413,38 @@ object ControllerPresetCatalog {
             ),
         ),
 
-        // 12. PS Vita / PSP (Horizontal, Split D-pad, Lower Symmetric Sticks)
+        // 12. PlayStation-style handheld (horizontal, split D-pad, lower symmetric sticks)
         ControllerLayoutConfig(
             id = "ps_vita",
-            name = "PS Vita / PSP",
-            category = "PlayStation",
-            subtitle = "Split D-pad, lower twin sticks, △○✕□, Select/PS/Start & L/R",
+            name = "PlayStation-style Handheld",
+            category = "PlayStation-style",
+            subtitle = "Split D-pad, lower twin sticks, N/W/E/S face buttons, Select/Home/Start & L/R",
             orientation = LayoutOrientation.LANDSCAPE,
             widgets = listOf(
                 bumper("l", "L", 0.16f, 0.13f, "lb"),
                 bumper("r", "R", 0.84f, 0.13f, "rb"),
-                dpad("dpad", 0.16f, 0.43f, size = 0.17f, shape = WidgetShape.DPAD_SONY_SPLIT),
+                dpad("dpad", 0.16f, 0.43f, size = 0.17f, shape = WidgetShape.DPAD_SPLIT_4ARM),
                 stick("ls", "LS", 0.25f, 0.74f, "left_stick", size = 0.16f),
-                sys("ps", "PS", 0.40f, 0.82f, "system", size = 0.068f, color = 0xFF60A5FA),
+                sys("home", "HOME", 0.40f, 0.82f, "system", size = 0.068f, color = 0xFF60A5FA),
                 sys("sel", "SELECT", 0.52f, 0.82f, "select", size = 0.072f, shape = WidgetShape.PILL_SLIM, aspect = 1.8f),
                 sys("start", "START", 0.64f, 0.82f, "start", size = 0.072f, shape = WidgetShape.PILL_SLIM, aspect = 1.8f),
-                face("tri", "△", 0.84f, 0.31f, "north", 0xFF34D399, psSymbol = "triangle"),
-                face("sq", "□", 0.765f, 0.45f, "west", 0xFFF472B6, psSymbol = "square"),
-                face("cir", "○", 0.915f, 0.45f, "east", 0xFFF87171, psSymbol = "circle"),
-                face("crs", "✕", 0.84f, 0.59f, "south", 0xFF60A5FA, psSymbol = "cross"),
+                face("n", "N", 0.84f, 0.31f, "north", 0xFFE2E8F0),
+                face("w", "W", 0.765f, 0.45f, "west", 0xFFE2E8F0),
+                face("e", "E", 0.915f, 0.45f, "east", 0xFFE2E8F0),
+                face("s", "S", 0.84f, 0.59f, "south", 0xFFE2E8F0),
                 stick("rs", "RS", 0.75f, 0.74f, "right_stick", size = 0.16f),
             ),
         ),
 
-        // 13. Sega Genesis 6-Button (8-way Dish D-pad + 2x3 Curved Arcade Row)
+        // 13. Sega-style six-button (8-way dish D-pad + 2x3 arcade row)
         ControllerLayoutConfig(
             id = "sega_6btn",
-            name = "Sega Genesis 6-Button",
+            name = "Sega-style 6-Button",
             category = "Retro / Handheld",
-            subtitle = "Dish D-pad, Start/Mode & 2×3 6-button fighting layout (X/Y/Z, A/B/C)",
+            subtitle = "Dish D-pad, Start/Mode & 2×3 six-button fighting layout (X/Y/Z, A/B/C)",
             orientation = LayoutOrientation.LANDSCAPE,
             widgets = listOf(
-                dpad("dpad", 0.20f, 0.54f, size = 0.22f, shape = WidgetShape.DPAD_XBOX_DISH),
+                dpad("dpad", 0.20f, 0.54f, size = 0.22f, shape = WidgetShape.DPAD_DISH_8WAY),
                 sys("mode", "MODE", 0.46f, 0.36f, "select", size = 0.075f, shape = WidgetShape.PILL_SLIM, aspect = 1.8f),
                 sys("start", "START", 0.46f, 0.56f, "start", size = 0.075f, shape = WidgetShape.PILL_SLIM, aspect = 1.8f),
                 face("x", "X", 0.68f, 0.38f, "west", 0xFF94A3B8, size = 0.092f),
@@ -442,12 +456,12 @@ object ControllerPresetCatalog {
             ),
         ),
 
-        // 14. SNES Classic
+        // 14. SNES-style
         ControllerLayoutConfig(
             id = "snes",
-            name = "Super Nintendo (SNES)",
+            name = "SNES-style",
             category = "Retro / Handheld",
-            subtitle = "Cross D-pad, angled Select/Start, colored X/Y/A/B & L/R",
+            subtitle = "Cross D-pad, angled Select/Start, four face buttons & L/R",
             orientation = LayoutOrientation.LANDSCAPE,
             widgets = listOf(
                 bumper("l", "L", 0.16f, 0.13f, "lb"),
@@ -455,10 +469,10 @@ object ControllerPresetCatalog {
                 dpad("dpad", 0.20f, 0.56f, size = 0.21f, shape = WidgetShape.DPAD_CROSS),
                 sys("sel", "SELECT", 0.44f, 0.62f, "select", size = 0.075f, shape = WidgetShape.PILL_SLIM, aspect = 1.9f),
                 sys("start", "START", 0.56f, 0.62f, "start", size = 0.075f, shape = WidgetShape.PILL_SLIM, aspect = 1.9f),
-                face("x", "X", 0.80f, 0.35f, "north", 0xFF3B82F6, size = 0.10f),
-                face("y", "Y", 0.72f, 0.53f, "west", 0xFF22C55E, size = 0.10f),
-                face("a", "A", 0.88f, 0.53f, "east", 0xFFEF4444, size = 0.10f),
-                face("b", "B", 0.80f, 0.71f, "south", 0xFFFBBF24, size = 0.10f),
+                face("x", "X", 0.80f, 0.35f, "north", 0xFFE2E8F0, size = 0.10f),
+                face("y", "Y", 0.72f, 0.53f, "west", 0xFFE2E8F0, size = 0.10f),
+                face("a", "A", 0.88f, 0.53f, "east", 0xFFE2E8F0, size = 0.10f),
+                face("b", "B", 0.80f, 0.71f, "south", 0xFFE2E8F0, size = 0.10f),
             ),
         ),
         // 15. PC Mouse, Media & Macro Pad
@@ -502,20 +516,27 @@ object CustomLayoutStore {
                             val w = wArr.getJSONObject(j)
                             val kind = WidgetKind.entries.firstOrNull { it.name == w.getString("kind") }
                                 ?: WidgetKind.FACE_BUTTON
-                            val shape = WidgetShape.entries.firstOrNull { it.name == w.optString("shape") }
+                            val shapeName = w.optString("shape")
+                            val shape = WidgetShape.entries.firstOrNull { it.name == shapeName }
+                                ?: when (shapeName) {
+                                    "DPAD_SONY_SPLIT" -> WidgetShape.DPAD_SPLIT_4ARM
+                                    "DPAD_XBOX_DISH" -> WidgetShape.DPAD_DISH_8WAY
+                                    "DPAD_JOYCON_4BTN" -> WidgetShape.DPAD_SPLIT_4BTN
+                                    else -> null
+                                }
                                 ?: WidgetShape.CIRCLE
                             add(
                                 PlacedWidget(
                                     id = w.getString("id"),
                                     kind = kind,
-                                    label = w.getString("label"),
+                                    label = neutralFaceLabel(w.getString("label")),
                                     x = w.getDouble("x").toFloat(),
                                     y = w.getDouble("y").toFloat(),
                                     size = w.getDouble("size").toFloat(),
                                     aspect = w.optDouble("aspect", 1.0).toFloat(),
                                     binding = w.getString("binding"),
                                     colorHex = w.optLong("color", 0xFFE11D48),
-                                    psSymbol = w.optString("psSymbol").takeIf { it.isNotEmpty() },
+                                    psSymbol = null,
                                     shape = shape,
                                     page = w.optInt("page", 0),
                                 )
@@ -560,7 +581,6 @@ object CustomLayoutStore {
                                 put("color", w.colorHex)
                                 put("shape", w.shape.name)
                                 put("page", w.page)
-                                if (w.psSymbol != null) put("psSymbol", w.psSymbol)
                             })
                         }
                     })

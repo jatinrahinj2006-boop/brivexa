@@ -6,6 +6,31 @@ this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-13
+
+Trademark and branding cleanup. No input, pairing, or output behaviour changed.
+
+### Changed
+
+- Controller preset names now use descriptive `-style` labels instead of exact
+  product names (for example `Xbox-style (Modern)` and `PlayStation-style
+  (Modern)`).
+- Category filters now read `Xbox-style`, `PlayStation-style` and
+  `Nintendo-style`; the Desktop / Utility category is now reachable in the
+  Android picker.
+- Replaced console-specific face-button glyphs with neutral `N/W/E/S` labels
+  and flattened distinctive ornamental button shapes.
+- Removed console-specific button colour schemes from presets.
+- Desktop controller mirror and shared/exported layouts no longer emit
+  console-style symbol metadata. Legacy saved layouts are normalised on load.
+- Desktop profile and studio labels no longer display console product names.
+
+### Added
+
+- `TRADEMARKS.md` and in-app/desktop trademark notices clarifying that Brivexa
+  is independent and not affiliated with Microsoft, Sony, Nintendo, or Sega.
+- Trademark notice in release notes and the compatibility matrix.
+
 ## [0.1.0] - 2026-12-12
 
 First public build.
@@ -60,5 +85,6 @@ First public build.
 - Cemuhook/DSU is motion-only in Yuzu/Eden/Ryujinx; buttons and sticks come
   from the virtual gamepad. Snap-confined emulators need `joystick` access.
 
-[Unreleased]: https://github.com/jatinrahinj2006-boop/brivexa/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/jatinrahinj2006-boop/brivexa/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/jatinrahinj2006-boop/brivexa/releases/tag/v0.1.1
 [0.1.0]: https://github.com/jatinrahinj2006-boop/brivexa/releases/tag/v0.1.0

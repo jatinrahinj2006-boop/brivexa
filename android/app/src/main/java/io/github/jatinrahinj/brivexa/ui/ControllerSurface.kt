@@ -28,8 +28,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -328,50 +326,8 @@ private fun HardwareButtonWidget(
         }
     }
 
-    // Custom drawn hardware shapes (GameCube Kidney Beans, Bumpers, Triggers, Square Capture)
+    // Hardware control shapes (bumpers, triggers, face buttons)
     when (widget.shape) {
-        WidgetShape.KIDNEY_Y, WidgetShape.KIDNEY_X -> {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize().scale(scale).then(gestureMod),
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-                    val p = if (widget.shape == WidgetShape.KIDNEY_Y) {
-                        Path().apply {
-                            moveTo(w * 0.12f, h * 0.65f)
-                            cubicTo(w * 0.15f, h * 0.08f, w * 0.72f, h * 0.04f, w * 0.92f, h * 0.42f)
-                            cubicTo(w * 0.96f, h * 0.62f, w * 0.78f, h * 0.88f, w * 0.56f, h * 0.72f)
-                            cubicTo(w * 0.38f, h * 0.60f, w * 0.24f, h * 0.92f, w * 0.12f, h * 0.65f)
-                            close()
-                        }
-                    } else {
-                        Path().apply {
-                            moveTo(w * 0.35f, h * 0.08f)
-                            cubicTo(w * 0.92f, h * 0.14f, w * 0.96f, h * 0.72f, w * 0.58f, h * 0.92f)
-                            cubicTo(w * 0.38f, h * 0.96f, w * 0.12f, h * 0.78f, w * 0.28f, h * 0.56f)
-                            cubicTo(w * 0.40f, h * 0.38f, w * 0.08f, h * 0.24f, w * 0.35f, h * 0.08f)
-                            close()
-                        }
-                    }
-                    drawPath(p, color = if (pressed) accent.copy(alpha = 0.45f) else BrivexaElevated)
-                    drawPath(
-                        p,
-                        color = if (isSelected) BrivexaCyan else accent.copy(alpha = 0.75f),
-                        style = Stroke(width = if (isSelected) 2.5.dp.toPx() else 1.8.dp.toPx()),
-                    )
-                }
-                Text(
-                    widget.label,
-                    color = accent,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = fitButtonFontSize(widget.label, wDp, hDp, maxSp = 13f),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
         WidgetShape.BUMPER_ARC, WidgetShape.TRIGGER_PADDLE -> {
             val isBumper = widget.shape == WidgetShape.BUMPER_ARC
             val shape = if (isBumper) {
@@ -435,35 +391,14 @@ private fun HardwareButtonWidget(
                     .padding(horizontal = 3.dp)
                     .then(gestureMod),
             ) {
-                if (widget.psSymbol != null) {
-                    Canvas(modifier = Modifier.size(minOf(wDp, hDp) * 0.44f)) {
-                        val stroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        val w = size.width
-                        val h = size.height
-                        when (widget.psSymbol) {
-                            "triangle" -> drawPath(
-                                Path().apply { moveTo(w / 2f, 0f); lineTo(w, h); lineTo(0f, h); close() },
-                                color = accent,
-                                style = stroke,
-                            )
-                            "circle" -> drawCircle(color = accent, style = stroke)
-                            "square" -> drawRect(color = accent, style = stroke)
-                            "cross" -> {
-                                drawLine(accent, Offset(0f, 0f), Offset(w, h), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
-                                drawLine(accent, Offset(w, 0f), Offset(0f, h), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
-                            }
-                        }
-                    }
-                } else {
-                    Text(
-                        widget.label,
-                        color = if (isRound) accent else BrivexaText,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = fitButtonFontSize(widget.label, wDp, hDp, maxSp = if (isRound) 15f else 11f),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                Text(
+                    widget.label,
+                    color = if (isRound) accent else BrivexaText,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = fitButtonFontSize(widget.label, wDp, hDp, maxSp = if (isRound) 15f else 11f),
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }
@@ -618,7 +553,7 @@ private fun DpadWidget(
         val c = Offset(w / 2f, h / 2f)
 
         when (shape) {
-            WidgetShape.DPAD_XBOX_DISH -> {
+            WidgetShape.DPAD_DISH_8WAY -> {
                 // Circular 8-way hybrid dish + raised cross
                 drawCircle(BrivexaSurface, radius = w * 0.48f, center = c)
                 drawCircle(brivexaLine(0.16f), radius = w * 0.48f, center = c, style = Stroke(1.6.dp.toPx()))
@@ -629,8 +564,8 @@ private fun DpadWidget(
                 }
                 drawPath(cross, color = if (activeDirMask != 0) BrivexaCrimson else BrivexaElevated)
             }
-            WidgetShape.DPAD_SONY_SPLIT -> {
-                // 4 separate inward-pointing PlayStation directional pads
+            WidgetShape.DPAD_SPLIT_4ARM -> {
+                // 4 separate inward-pointing directional pads
                 val gap = w * 0.08f
                 val arm = w * 0.36f
                 val half = w * 0.14f
@@ -661,8 +596,8 @@ private fun DpadWidget(
                     drawPath(path, color = brivexaLine(0.22f), style = Stroke(1.3.dp.toPx()))
                 }
             }
-            WidgetShape.DPAD_JOYCON_4BTN -> {
-                // 4 separate circular Joy-Con directional buttons
+            WidgetShape.DPAD_SPLIT_4BTN -> {
+                // 4 separate circular directional buttons
                 val r = w * 0.16f
                 val off = w * 0.30f
                 listOf(
@@ -677,7 +612,7 @@ private fun DpadWidget(
                 }
             }
             else -> {
-                // Solid connected Nintendo/Sega Cross D-Pad
+                // Solid connected cross D-pad
                 val armW = w * 0.32f
                 val cross = Path().apply {
                     addRoundRect(androidx.compose.ui.geometry.RoundRect(c.x - armW / 2, h * 0.05f, c.x + armW / 2, h * 0.95f, CornerRadius(8f, 8f)))

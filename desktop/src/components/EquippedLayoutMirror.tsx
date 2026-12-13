@@ -210,7 +210,7 @@ export default function EquippedLayoutMirror({ slot }: EquippedLayoutMirrorProps
                   </>
                 ) : (
                   <span className="lm-widget-label">
-                    {widget.ps_symbol ? psGlyph(widget.ps_symbol) : widget.label ?? widget.kind ?? ""}
+                    {widget.label ?? widget.kind ?? ""}
                   </span>
                 )}
               </div>
@@ -225,19 +225,4 @@ export default function EquippedLayoutMirror({ slot }: EquippedLayoutMirrorProps
       </div>
     </div>
   );
-}
-
-function psGlyph(symbol: string) {
-  switch (symbol.toLowerCase()) {
-    case "cross":
-      return "✕";
-    case "circle":
-      return "◯";
-    case "square":
-      return "□";
-    case "triangle":
-      return "△";
-    default:
-      return symbol;
-  }
 }

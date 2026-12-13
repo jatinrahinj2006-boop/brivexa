@@ -1271,6 +1271,26 @@ fun BrivexaMobileApp(
                                             }
                                         }
                                     }
+
+                                    CardContainer("Legal") {
+                                        Text(
+                                            "Brivexa is an independent project and is not affiliated with, " +
+                                                "endorsed by, or sponsored by Microsoft, Sony, Nintendo, or Sega. " +
+                                                "Console and product names are trademarks of their respective owners " +
+                                                "and are used only to describe compatibility or layout styles.",
+                                            color = BrivexaMuted,
+                                            fontSize = 12.sp,
+                                            lineHeight = 17.sp,
+                                        )
+                                        Text(
+                                            "Preset layouts are original, functional control arrangements. " +
+                                                "Brivexa does not ship console ROMs, BIOS files, encryption keys, " +
+                                                "or manufacturer artwork.",
+                                            color = BrivexaMuted,
+                                            fontSize = 12.sp,
+                                            lineHeight = 17.sp,
+                                        )
+                                    }
                                 }
 
                                 else -> Unit
@@ -1776,7 +1796,6 @@ private fun buildLayoutSnapshotJson(layout: ControllerLayoutConfig): String {
                     put("shape", w.shape.name)
                     put("color", "#%06X".format(w.colorHex and 0xFFFFFF))
                     put("page", w.page)
-                    w.psSymbol?.let { put("ps_symbol", it) }
                 })
             }
         })

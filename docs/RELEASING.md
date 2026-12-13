@@ -9,7 +9,7 @@ GitHub Releases with downloadable files.
 ## 0. How a release works (big picture)
 
 ```
-push a tag (v0.1.0)
+push a tag (v0.1.1)
         │
         ▼
 GitHub Actions → .github/workflows/release.yml
@@ -108,7 +108,7 @@ cd /home/zero/Brivexa
 (cd android && ./gradlew testDebugUnitTest assembleRelease)
 
 git add -A
-git commit -m "chore(release): v0.1.0"
+git commit -m "chore(release): v0.1.1"
 git push origin master
 ```
 
@@ -118,8 +118,8 @@ Wait for the normal **CI** workflow to pass:
 ### Step 3 — tag and push
 
 ```bash
-git tag -a v0.1.0 -m "Brivexa v0.1.0"
-git push origin v0.1.0
+git tag -a v0.1.1 -m "Brivexa v0.1.1"
+git push origin v0.1.1
 ```
 
 Pushing the tag starts the **Release** workflow. Watch it here:
@@ -128,12 +128,12 @@ Pushing the tag starts the **Release** workflow. Watch it here:
 ### Step 4 — review and publish the draft
 
 1. Open **Releases** in the repository sidebar.
-2. Open the new **draft** `Brivexa v0.1.0`.
+2. Open the new **draft** `Brivexa v0.1.1`.
 3. Download each asset once and check it:
-   - Linux: `sudo apt install ./Brivexa-0.1.0-linux-amd64.deb` or
-     `chmod +x *.AppImage && ./Brivexa-0.1.0-linux-amd64.AppImage`
+   - Linux: `sudo apt install ./Brivexa-0.1.1-linux-amd64.deb` or
+     `chmod +x *.AppImage && ./Brivexa-0.1.1-linux-amd64.AppImage`
    - Windows: run the `...-setup.exe` (SmartScreen warning is expected).
-   - Android: `adb install -r Brivexa-0.1.0-android.apk`.
+   - Android: `adb install -r Brivexa-0.1.1-android.apk`.
 4. Verify checksums:
 
    ```bash
@@ -182,8 +182,8 @@ sha256sum * > SHA256SUMS.txt
 Then create a release manually:
 
 ```bash
-gh release create v0.1.0 \
-  --title "Brivexa v0.1.0" \
+gh release create v0.1.1 \
+  --title "Brivexa v0.1.1" \
   --notes-file CHANGELOG.md \
   <artifact files...>
 ```
@@ -206,7 +206,7 @@ gh release create v0.1.0 \
 ## 6. After the first release
 
 - Keep the signing keystore offline and backed up.
-- For each new release, repeat section 2 with a new tag (`v0.1.1`, `v0.2.0`, …).
+- For each new release, repeat section 2 with a new tag (`v0.1.2`, `v0.2.0`, …).
 - Never delete or move a published tag/asset; publish a new patch release
   instead.
 - Consider code signing for Windows later; it removes the SmartScreen warning
